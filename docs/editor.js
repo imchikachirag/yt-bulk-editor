@@ -17,9 +17,59 @@
 
 // ── Config ───────────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-const APP_VERSION = '2.3.3';
+const APP_VERSION = '2.3.4';
 const BACKEND_URL = window.YT_EDITOR_CONFIG?.backendUrl || 'https://youtube-bulk-editor-api-48045104741.asia-south1.run.app';
 const YT_BASE     = 'https://www.googleapis.com/youtube/v3';
+const TAGS_MAX    = 500; // YouTube's limit for all tags on a video combined
+
+// sessionStorage key that holds unsaved edits only while the user is away
+// on Google's sign-in page during a reconnect. Removed as soon as they return.
+const PENDING_EDITS_KEY = 'yt_editor_pending_edits';
+
+// ── Strings ──────────────────────────────────────────────────
+// Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
+// User-facing text lives here so wording can be reviewed in one place.
+// Values are plain text and must be rendered with textContent, never innerHTML.
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const STRINGS = {
+  // Row status badges
+  statusSaving: 'Saving...',
+  statusSaved:  'Saved',
+  statusError:  'Error',
+
+  // Field validation (shown under the field and in a toast)
+  titleEmpty:       'Title cannot be empty.',
+  titleBrackets:    'Title contains < or > which YouTube does not allow.',
+  descBrackets:     'Description contains < or > which YouTube does not allow.',
+  tagsTooLong: len => `Tags are ${len} characters in total. YouTube allows up to ${TAGS_MAX}.`,
+
+  // Save results
+  saved:               'Saved!',
+  saveFailed:     msg => `Save failed: ${msg}`,
+  saveAllNone:         'No changes to save',
+  saveAllProgress: (n, total) => `Saving ${n} of ${total}...`,
+  saveAllDone:      n => `${plural(n, 'video')} saved successfully!`,
+  saveAllFailed:    n => `All ${n} saves failed. Check your connection or quota.`,
+  saveAllPartial:  (done, failed) => `${done} saved, ${failed} failed. Check the red rows.`,
+  saveAllInvalid:  (done, invalid) => `${done} saved, ${invalid} not sent. Fix the notes on the red rows.`,
+  saveAllExpired:   n => `${n} saved. Reconnect to save the rest.`,
+
+  // Expired or revoked session
+  sessionExpired:   'Your YouTube session has expired. Sign in again to keep saving. Your edits will be kept.',
+  reconnectButton:  'Reconnect',
+  editsRestored: n => `Reconnected. ${plural(n, 'edited video')} restored, ready to save.`,
+
+  // Sign-in errors, keyed by what arrives in ?auth_error=. Google sends short
+  // codes, our backend sends the full sentences. Anything else gets the default.
+  authErrors: {
+    access_denied:           'Sign-in was cancelled or permission was denied. Please try again.',
+    admin_policy_enforced:   'Your Google Workspace administrator has blocked this app. Please try another account.',
+    server_error:            'Google had a problem signing you in. Please try again.',
+    temporarily_unavailable: 'Google sign-in is temporarily unavailable. Please try again in a few minutes.',
+    'Invalid or expired login session. Please try again.': 'Your sign-in took too long or was interrupted. Please try again.'
+  },
+  authErrorDefault: 'Sign-in did not complete. Please try again.'
+};
 
 // ── Dark Theme ───────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
@@ -75,6 +125,9 @@ let perPage      = 25;
 let sortMode     = 'default';
 let filterMode   = 'all';
 let searchQuery  = '';
+let isBulkSaving = false;       // true while Save All runs, also suppresses per-row toasts
+let savingRows   = new Set();   // video ids with an update request in flight
+let leavingForSignIn = false;   // true once edits are parked for a reconnect
 
 // ── Screen switcher ───────────────────────────────────────────
 function showScreen(name) {
@@ -109,7 +162,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const authError = params.get('auth_error');
 
   if (authError) {
-    $('authError').textContent = decodeURIComponent(authError);
+    $('authError').textContent = authErrorMessage(authError);
     $('authError').classList.remove('hidden');
     // Clean URL
     history.replaceState(null, '', window.location.pathname);
@@ -135,9 +188,68 @@ window.addEventListener('DOMContentLoaded', () => {
 
 // ── Sign in  -  redirect to backend OAuth endpoint ─────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-$('btnSignIn').addEventListener('click', () => {
+// Used by the landing page button and by the reconnect prompt. The redirect
+// unloads this page, so unsaved edits are parked in sessionStorage first and
+// put back by restorePendingEdits() after sign-in.
+function startSignIn() {
+  if (hasPendingChanges()) {
+    try {
+      sessionStorage.setItem(PENDING_EDITS_KEY, JSON.stringify({ channelId: currentChannelId, edits: editedVideos }));
+      leavingForSignIn = true;
+    } catch (_) {
+      // Storage full or blocked: the leave warning stays on so nothing is lost silently
+    }
+  }
   window.location.href = `${BACKEND_URL}/auth/login`;
+}
+$('btnSignIn').addEventListener('click', startSignIn);
+
+// Turns the ?auth_error= value into a readable sentence. Unknown values are
+// never echoed back, so a crafted link cannot put its own text on the page.
+function authErrorMessage(code) {
+  return Object.hasOwn(STRINGS.authErrors, code) ? STRINGS.authErrors[code] : STRINGS.authErrorDefault;
+}
+
+// ── Unsaved changes ──────────────────────────────────────────
+// Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
+function hasPendingChanges() {
+  return Object.keys(editedVideos).length > 0;
+}
+
+// Native "leave site?" prompt while edits are unsaved. Browsers ignore custom text.
+window.addEventListener('beforeunload', e => {
+  if (leavingForSignIn || !hasPendingChanges()) return;
+  e.preventDefault();
+  e.returnValue = '';
 });
+// Coming back with the browser Back button can revive this page as it was
+window.addEventListener('pageshow', () => { leavingForSignIn = false; });
+
+// ── Reconnect after an expired session ───────────────────────
+// Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
+$('reconnectMsg').textContent = STRINGS.sessionExpired;
+$('btnReconnect').textContent = STRINGS.reconnectButton;
+$('btnReconnect').addEventListener('click', startSignIn);
+
+function readPendingEdits() {
+  try {
+    return JSON.parse(sessionStorage.getItem(PENDING_EDITS_KEY));
+  } catch (_) {
+    return null;
+  }
+}
+
+// Puts parked edits back once the same channel is loaded again.
+// Returns how many videos were restored.
+function restorePendingEdits(channelId) {
+  const parked = readPendingEdits();
+  if (!parked || parked.channelId !== channelId) return 0;
+  sessionStorage.removeItem(PENDING_EDITS_KEY);
+  allVideos.forEach(v => {
+    if (parked.edits?.[v.id]) editedVideos[v.id] = parked.edits[v.id];
+  });
+  return Object.keys(editedVideos).length;
+}
 
 // ── Switch Channel ────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
@@ -158,6 +270,8 @@ $('btnSignOut').addEventListener('click', async () => {
     } catch (_) {}
   }
   sessionStorage.removeItem('yt_editor_token');
+  sessionStorage.removeItem(PENDING_EDITS_KEY);
+  $('reconnectBanner').classList.add('hidden');
   accessToken  = null;
   allVideos    = [];
   editedVideos = {};
@@ -215,6 +329,11 @@ async function ytUpdate(videoId, snippet) {
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
+    // Expired or revoked token: drop it and let the caller offer a reconnect
+    if (res.status === 401) {
+      sessionStorage.removeItem('yt_editor_token');
+      throw Object.assign(new Error(STRINGS.sessionExpired), { isAuthError: true });
+    }
     const raw = err.error?.message || `HTTP ${res.status}`;
     const { msg, type } = parseYTError(raw);
     if (type === 'quota') showToast(msg, 'warning');
@@ -240,8 +359,10 @@ async function loadChannels() {
       showScreen('signIn');
       return;
     }
-    if (channels.length === 1) {
-      await loadVideos(channels[0]);
+    // After a reconnect go straight back to the channel that has parked edits
+    const resume = channels.find(c => c.id === readPendingEdits()?.channelId);
+    if (resume || channels.length === 1) {
+      await loadVideos(resume || channels[0]);
     } else {
       renderChannelPicker(channels);
       showScreen('picker');
@@ -308,9 +429,11 @@ async function loadVideos(channel) {
     editedVideos = {};
     savedRows    = new Set();
     currentPage  = 1;
+    const restored = restorePendingEdits(channel.id);
 
     applyFiltersAndRender();
     showScreen('editor');
+    $('reconnectBanner').classList.add('hidden');
     $('exportBtnGroup').classList.remove('hidden');
     $('btnImport').classList.remove('hidden');
     $('btnSaveAll').classList.remove('hidden');
@@ -319,7 +442,7 @@ async function loadVideos(channel) {
     if (cachedChannels.length > 1) {
       $('btnSwitchChannel').classList.remove('hidden');
     }
-    showToast(`Loaded ${allVideos.length} videos`, 'success');
+    showToast(restored ? STRINGS.editsRestored(restored) : `Loaded ${allVideos.length} videos`, 'success');
   } catch (e) {
     if (e.message !== 'Unauthorised') showToast(e.message, 'error');
     showScreen('signIn');
@@ -403,8 +526,11 @@ function renderPage() {
       </div></td>
       <td><div class="field-wrap" data-field="tags">
         <div class="field-original"></div>
-        <textarea class="editable tags-field" data-vid="${id}" data-field="tags" placeholder="tag1, tag2, tag3...">${esc(editedVideos[id]?.tags ?? tags)}</textarea>
-        <span class="tags-hint">Comma separated</span>
+        <textarea class="editable tags-field" data-vid="${id}" data-field="tags" maxlength="${TAGS_MAX}" placeholder="tag1, tag2, tag3...">${esc(editedVideos[id]?.tags ?? tags)}</textarea>
+        <div class="tags-meta">
+          <span class="tags-hint">Comma separated</span>
+          <span class="char-count" data-max="${TAGS_MAX}"></span>
+        </div>
       </div></td>
       <td><span class="row-status" data-vid="${id}">${statusHtml}</span></td>
       <td><div class="action-col">
@@ -430,20 +556,20 @@ function renderPage() {
           if (origEl) origEl.textContent = `Original: ${origVal}`;
         }
       });
+      // Rows edited off screen or by CSV import get their notes when shown
+      showFieldProblems(tr, findFieldProblems(buildSnippet(v), editedVideos[id]));
     }
 
     tr.querySelectorAll('.editable').forEach(el => {
       el.addEventListener('input', onFieldInput);
       if (el.classList.contains('title-field')) el.addEventListener('input', autoResize);
-      const cc  = el.nextElementSibling;
-      const max = el.getAttribute('maxlength');
-      if (cc && max && cc.classList.contains('char-count')) {
-        updateCharCount(cc, el.value.length, parseInt(max));
-      }
+      refreshCharCount(el);
     });
-    tr.querySelector('.btn-save-row').addEventListener('click', () => saveRow(id));
+    // saveRow already reports its own errors, it only re-throws for Save All
+    tr.querySelector('.btn-save-row').addEventListener('click', () => saveRow(id).catch(() => {}));
     tr.querySelector('.btn-revert-row').addEventListener('click', () => revertRow(id));
   });
+  syncSaveButtons(); // a re-render during a save must not bring back live buttons
 }
 
 function esc(str) {
@@ -537,9 +663,9 @@ function onFieldInput(e) {
   const origEl = wrap.querySelector('.field-original');
   if (origEl) origEl.textContent = changed ? `Original: ${origVal}` : '';
 
-  const cc  = el.nextElementSibling;
-  const max = el.getAttribute('maxlength');
-  if (cc && max) updateCharCount(cc, newVal.length, parseInt(max));
+  refreshCharCount(el);
+  setFieldNote(wrap, ''); // validated again on the next save
+  if (!row.querySelector('.field-wrap.invalid')) row.classList.remove('error');
 
   const anyChanged = ['title','description','tags'].some(f => {
     const fEl = row.querySelector(`[data-vid="${vid}"][data-field="${f}"]`);
@@ -561,56 +687,117 @@ function updateCharCount(el, len, max) {
   el.className   = 'char-count' + (len > max*0.9 ? (len >= max ? ' over' : ' warn') : '');
 }
 
+// Updates the counter under a field. Tags use YouTube's own way of counting.
+function refreshCharCount(el) {
+  const counter = el.closest('.field-wrap').querySelector('.char-count');
+  const len     = el.dataset.field === 'tags' ? tagsLength(parseTags(el.value)) : el.value.length;
+  updateCharCount(counter, len, parseInt(counter.dataset.max));
+}
+
+// ── Field validation ─────────────────────────────────────────
+// Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
+// Catches what YouTube would reject before a request is sent. YouTube still
+// has the final say: its own errors are handled in saveRow.
+function parseTags(text) {
+  return text.split(',').map(t => t.trim()).filter(Boolean);
+}
+
+// YouTube counts the comma between tags, plus two quote marks around any tag
+// that contains a space.
+function tagsLength(tags) {
+  const chars = tags.reduce((sum, t) => sum + t.length + (t.includes(' ') ? 2 : 0), 0);
+  return chars + Math.max(0, tags.length - 1);
+}
+
+// Returns { fieldName: message } for each invalid field, empty when all is well.
+// Tags are only checked if edited, so existing tags never block a title change.
+function findFieldProblems(snippet, edits) {
+  const problems = {};
+  if (!(snippet.title || '').trim())            problems.title       = STRINGS.titleEmpty;
+  else if (/[<>]/.test(snippet.title))          problems.title       = STRINGS.titleBrackets;
+  if (/[<>]/.test(snippet.description || ''))   problems.description = STRINGS.descBrackets;
+  const tagLen = tagsLength(snippet.tags);
+  if (edits.tags !== undefined && tagLen > TAGS_MAX) problems.tags   = STRINGS.tagsTooLong(tagLen);
+  return problems;
+}
+
+// Shows (or with an empty message clears) the note under one field
+function setFieldNote(wrap, msg) {
+  let note = wrap.querySelector('.field-note');
+  if (!note && msg) {
+    note = document.createElement('span');
+    note.className = 'field-note';
+    wrap.appendChild(note);
+  }
+  if (note) note.textContent = msg;
+  wrap.classList.toggle('invalid', !!msg);
+}
+
+function showFieldProblems(row, problems) {
+  row.querySelectorAll('.field-wrap').forEach(wrap => setFieldNote(wrap, problems[wrap.dataset.field] || ''));
+  row.classList.toggle('error', Object.keys(problems).length > 0);
+}
+
 // ── Save row ──────────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-async function saveRow(vid) {
-  const orig = allVideos.find(v => v.id === vid);
-  if (!orig) return;
-  const edits = editedVideos[vid] || {};
-  const sn    = orig.snippet;
+const findRow = vid => document.querySelector(`tr[data-vid="${vid}"]`);
 
-  const newSnippet = {
-    title:       edits.title       !== undefined ? edits.title       : sn.title,
-    description: edits.description !== undefined ? edits.description : sn.description,
-    tags:        edits.tags        !== undefined
-      ? edits.tags.split(',').map(t=>t.trim()).filter(Boolean)
-      : (sn.tags||[]),
+function setRowStatus(vid, className, text) {
+  const cell = document.querySelector(`.row-status[data-vid="${vid}"]`);
+  if (!cell) return;
+  const badge = document.createElement('span');
+  badge.className   = className;
+  badge.textContent = text;
+  cell.replaceChildren(badge);
+}
+
+// Single place that decides which save buttons are clickable
+function syncSaveButtons() {
+  $('btnSaveAll').disabled = isBulkSaving || savingRows.size > 0;
+  document.querySelectorAll('.btn-save-row').forEach(btn => {
+    btn.disabled = isBulkSaving || savingRows.has(btn.dataset.vid);
+  });
+}
+
+// The snippet YouTube would receive: pending edits on top of the loaded values
+function buildSnippet(video) {
+  const edits = editedVideos[video.id] || {};
+  const sn    = video.snippet;
+  return {
+    title:       edits.title       ?? sn.title,
+    description: edits.description ?? sn.description,
+    tags:        edits.tags !== undefined ? parseTags(edits.tags) : (sn.tags || []),
     categoryId:  sn.categoryId || '22',
     defaultLanguage: sn.defaultLanguage
   };
+}
 
-  // YouTube API rejects descriptions containing < or > characters
-  if (/[<>]/.test(newSnippet.description || '')) {
-    const row    = document.querySelector(`tr[data-vid="${vid}"]`);
-    const status = document.querySelector(`.row-status[data-vid="${vid}"]`);
-    if (row) row.classList.add('error');
-    if (status) status.innerHTML = '<span class="status-error">Error</span>';
-    const err = new Error('Description contains < or > characters which YouTube does not allow. Please remove them and try again.');
-    if (!isBulkSaving) showToast(err.message, 'error');
-    throw err;
+async function saveRow(vid) {
+  const orig = allVideos.find(v => v.id === vid);
+  if (!orig || savingRows.has(vid)) return;
+  const newSnippet = buildSnippet(orig);
+
+  // Invalid rows are flagged and never sent
+  const problems = findFieldProblems(newSnippet, editedVideos[vid] || {});
+  const messages = Object.values(problems);
+  if (findRow(vid)) showFieldProblems(findRow(vid), problems);
+  if (messages.length) {
+    setRowStatus(vid, 'status-error', STRINGS.statusError);
+    if (!isBulkSaving) showToast(messages[0], 'error');
+    throw Object.assign(new Error(messages[0]), { isInvalid: true });
   }
 
-  // YouTube API rejects titles containing < or > characters
-  if (/[<>]/.test(newSnippet.title || '')) {
-    const row    = document.querySelector(`tr[data-vid="${vid}"]`);
-    const status = document.querySelector(`.row-status[data-vid="${vid}"]`);
-    if (row) row.classList.add('error');
-    if (status) status.innerHTML = '<span class="status-error">Error</span>';
-    const err = new Error('Title contains < or > characters which YouTube does not allow. Please remove them and try again.');
-    if (!isBulkSaving) showToast(err.message, 'error');
-    throw err;
-  }
-
-  const row    = document.querySelector(`tr[data-vid="${vid}"]`);
-  const status = document.querySelector(`.row-status[data-vid="${vid}"]`);
-  if (status) status.innerHTML = '<span class="status-saving">Saving...</span>';
+  savingRows.add(vid);
+  syncSaveButtons();
+  setRowStatus(vid, 'status-saving', STRINGS.statusSaving);
 
   try {
     await ytUpdate(vid, newSnippet);
-    orig.snippet = { ...sn, ...newSnippet };
+    orig.snippet = { ...orig.snippet, ...newSnippet };
     delete editedVideos[vid];
     savedRows.add(vid);
 
+    const row = findRow(vid); // looked up again, the table may have re-rendered
     if (row) {
       row.classList.remove('changed','error');
       row.classList.add('saved');
@@ -621,14 +808,18 @@ async function saveRow(vid) {
         if (origEl) origEl.textContent = '';
       });
     }
-    if (status) status.innerHTML = '<span class="status-saved">Saved</span>';
+    setRowStatus(vid, 'status-saved', STRINGS.statusSaved);
     updateVideoCount();
-    if (!isBulkSaving) showToast('Saved!', 'success');
+    if (!isBulkSaving) showToast(STRINGS.saved, 'success');
   } catch (e) {
-    if (row) row.classList.add('error');
-    if (status) status.innerHTML = '<span class="status-error">Error</span>';
-    if (!isBulkSaving) showToast(`Save failed: ${e.message}`, 'error');
+    findRow(vid)?.classList.add('error');
+    setRowStatus(vid, 'status-error', STRINGS.statusError);
+    if (e.isAuthError) $('reconnectBanner').classList.remove('hidden');
+    else if (!isBulkSaving) showToast(STRINGS.saveFailed(e.message), 'error');
     throw e; // re-throw so Save All can count it
+  } finally {
+    savingRows.delete(vid);
+    syncSaveButtons();
   }
 }
 
@@ -652,6 +843,8 @@ function revertRow(vid) {
       el.closest('.field-wrap').classList.remove('changed');
       const origEl = el.closest('.field-wrap').querySelector('.field-original');
       if (origEl) origEl.textContent = '';
+      setFieldNote(el.closest('.field-wrap'), '');
+      refreshCharCount(el);
     });
     row.classList.remove('changed','error');
     const statusEl = row.querySelector(`.row-status[data-vid="${vid}"]`);
@@ -665,39 +858,46 @@ function revertRow(vid) {
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
 $('btnSaveAll').addEventListener('click', async () => {
   const ids = Object.keys(editedVideos);
-  if (!ids.length) { showToast('No changes to save', 'error'); return; }
+  if (!ids.length) { showToast(STRINGS.saveAllNone, 'error'); return; }
   const bar = $('saveBar'), msg = $('saveBarMsg'), prog = $('saveProgress');
   bar.classList.remove('hidden');
-  $('btnSaveAll').disabled = true;
   isBulkSaving = true;
-  let done = 0, failed = 0;
-  for (const id of ids) {
-    msg.textContent = `Saving ${done + failed + 1} of ${ids.length}...`;
-    prog.innerHTML  = `<div class="save-progress-inner" style="width:${Math.round((done+failed)/ids.length*100)}%"></div>`;
-    try {
-      await saveRow(id);
-      done++;
-    } catch(e) {
-      failed++;
+  syncSaveButtons();
+  // failed = rejected by YouTube or the network, invalid = never sent
+  let done = 0, failed = 0, invalid = 0, sessionExpired = false;
+  try {
+    for (const [i, id] of ids.entries()) {
+      if (!editedVideos[id]) continue; // reverted while the batch was running
+      msg.textContent = STRINGS.saveAllProgress(i + 1, ids.length);
+      prog.innerHTML  = `<div class="save-progress-inner" style="width:${Math.round(i/ids.length*100)}%"></div>`;
+      try {
+        await saveRow(id);
+        done++;
+      } catch(e) {
+        if (e.isAuthError) { sessionExpired = true; break; } // the rest would fail the same way
+        if (e.isInvalid) invalid++;
+        else failed++;
+      }
+      await new Promise(r => setTimeout(r, 80)); // small delay so progress is visible
     }
-    await new Promise(r => setTimeout(r, 80)); // small delay so progress is visible
+    prog.innerHTML = `<div class="save-progress-inner" style="width:100%"></div>`;
+  } finally {
+    isBulkSaving = false;
+    syncSaveButtons();
   }
-  prog.innerHTML = `<div class="save-progress-inner" style="width:100%"></div>`;
-  $('btnSaveAll').disabled = false;
-  isBulkSaving = false;
 
   // Show clear summary
-  if (failed === 0) {
-    msg.textContent = `All ${done} video${done > 1 ? 's' : ''} saved successfully!`;
-    showToast(`${done} video${done > 1 ? 's' : ''} saved successfully!`, 'success');
-  } else if (done === 0) {
-    msg.textContent = `All ${failed} saves failed. Check your connection or quota.`;
-    showToast(`All ${failed} saves failed. Quota exceeded or connection error.`, 'warning');
-  } else {
-    msg.textContent = `${done} saved, ${failed} failed. Scroll to see red rows.`;
-    showToast(`${done} saved, ${failed} failed. Check red rows below.`, 'warning');
-  }
-  setTimeout(() => bar.classList.add('hidden'), failed > 0 ? 6000 : 3500);
+  const allSaved = !sessionExpired && !failed && !invalid;
+  let summary;
+  if (sessionExpired)         summary = STRINGS.saveAllExpired(done);
+  else if (allSaved)          summary = STRINGS.saveAllDone(done);
+  else if (!failed)           summary = STRINGS.saveAllInvalid(done, invalid);
+  else if (!done && !invalid) summary = STRINGS.saveAllFailed(failed);
+  else                        summary = STRINGS.saveAllPartial(done, failed + invalid);
+  msg.textContent = summary;
+  // The reconnect prompt already covers an expired session, so no toast on top
+  if (!sessionExpired) showToast(summary, allSaved ? 'success' : 'warning');
+  setTimeout(() => bar.classList.add('hidden'), allSaved ? 3500 : 6000);
 });
 
 // ── Toolbar events ────────────────────────────────────────────
@@ -839,8 +1039,6 @@ $('btnExportVisible').addEventListener('click', () => {
 // Parses the file, matches video IDs against currently loaded videos,
 // shows a preview modal, then loads changes into the editor on confirm.
 
-let isBulkSaving = false; // suppress per-row toasts during Save All
-
 $('btnImport').addEventListener('click', () => {
   if (!allVideos.length) { showToast('No videos loaded yet', 'error'); return; }
   $('csvFileInput').value = '';
@@ -880,14 +1078,14 @@ function parseAndPreviewCSV(raw) {
       } else if ((ch === '\n' || (ch === '\r' && str[i+1] === '\n')) && !inQuote) {
         if (ch === '\r') i++; // skip \n after \r
         cur.push(field); field = '';
-        if (cur.some(c => c !== '') || rows.length > 0) rows.push(cur);
+        if (cur.some(c => c.trim() !== '')) rows.push(cur); // skip blank lines
         cur = [];
       } else {
         field += ch;
       }
     }
     // Last field/row
-    if (field || cur.length) { cur.push(field); if (cur.some(c => c !== '')) rows.push(cur); }
+    if (field || cur.length) { cur.push(field); if (cur.some(c => c.trim() !== '')) rows.push(cur); }
     return rows;
   }
 

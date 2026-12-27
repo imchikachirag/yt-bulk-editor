@@ -210,6 +210,18 @@ const regressions = [
   ['R13: YouTube play button icon replaced with clapperboard', !indexHtml?.includes('M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5')],
   // R14: New clapperboard icon present
   ['R14: New clapperboard icon (ybe-clip-) in index.html', indexHtml?.includes('ybe-clip-')],
+  // R15: Leaving with unsaved edits lost them silently
+  ['R15: Leave warning while edits are unsaved', editorJs?.includes("addEventListener('beforeunload'")],
+  // R16: Empty titles and oversized tags only failed at save time
+  ['R16: Title and tags validated before saving', editorJs?.includes('titleEmpty') && editorJs?.includes('tagLen > TAGS_MAX')],
+  // R17: Double-click on Save sent the same update twice
+  ['R17: Save buttons locked while saving',       editorJs?.includes('savingRows.has(vid)) return') && editorJs?.includes('savingRows.delete(vid)')],
+  // R18: An expired session left the user stuck on failing saves
+  ['R18: Reconnect prompt on expired session',    editorJs?.includes('isAuthError: true') && indexHtml?.includes('id="reconnectBanner"')],
+  // R19: Cancelling sign-in showed the raw code access_denied
+  ['R19: Sign-in errors shown as plain sentences', editorJs?.includes("textContent = authErrorMessage(authError)")],
+  // R20: Repo standard, no em dashes in shipped files
+  ['R20: No em dashes in app files', ![indexHtml, editorJs, privacyHtml, changelogHtml].some(f => f?.includes('\u2014'))],
 ];
 regressions.forEach(([name, ok]) => ok ? pass(name) : fail(name));
 

@@ -155,7 +155,7 @@ bulkSavingReset >= 2
   : fail('isBulkSaving flag set AND reset', 'missing reset path');
 
 // Save All button re-enabled after completion
-editorJs.includes("btnSaveAll').disabled = false")
+editorJs.includes("btnSaveAll').disabled = isBulkSaving") && /finally \{\s*isBulkSaving = false;\s*syncSaveButtons\(\);/.test(editorJs)
   ? pass('Save All button re-enabled after completion')
   : fail('Save All button re-enabled after completion');
 
@@ -185,7 +185,10 @@ saveRowChunk.includes('try {') && saveRowChunk.includes('} catch')
   : fail('saveRow wrapped in try/catch');
 
 // YouTube API injection: < and > rejected before sending to API
-saveRowChunk.includes('[<>]') && saveRowChunk.includes('YouTube does not allow')
+// The rule lives in findFieldProblems, and saveRow must consult it before ytUpdate
+const validateAt = saveRowChunk.indexOf('findFieldProblems(');
+validateAt > -1 && validateAt < saveRowChunk.indexOf('ytUpdate(')
+  && /function findFieldProblems[\s\S]{0,600}\[<>\][\s\S]{0,200}\[<>\]/.test(editorJs)
   ? pass('saveRow rejects < and > before API call (YouTube invalid description protection)')
   : fail('saveRow rejects < and > before API call (YouTube invalid description protection)');
 

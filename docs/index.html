@@ -58,7 +58,7 @@
     "description": "Free open source tool to bulk edit YouTube video titles, descriptions and tags in one place. Sort, filter, search, import and export CSV, and save every change at once.",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Web",
-    "softwareVersion": "2.3.3",
+    "softwareVersion": "2.3.4",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "author": {
       "@type": "Person",
@@ -555,6 +555,11 @@
 
     /* Tags styled as comma-separated pills hint */
     .tags-hint { font-size: 10px; color: var(--text3); margin-top: 2px; }
+    .tags-meta { display: flex; justify-content: space-between; gap: 8px; }
+
+    /* Validation note under a field, added by editor.js when a value cannot be saved */
+    .field-note { font-size: 11px; color: var(--red); font-weight: 600; line-height: 1.4; }
+    .field-wrap.invalid .editable { border-color: var(--red) !important; }
 
     /* Action column  -  always show a subtle icon, not hidden */
     .action-col { display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding-top: 2px; min-width: 72px; }
@@ -565,7 +570,8 @@
       transform: translateY(4px); white-space: nowrap; width: 100%;
     }
     .video-row.changed .btn-save-row { opacity: 1; transform: translateY(0); }
-    .btn-save-row:hover { background: var(--accent-h); }
+    .btn-save-row:hover:not(:disabled) { background: var(--accent-h); }
+    .video-row.changed .btn-save-row:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-revert-row {
       font-size: 11px; padding: 5px 8px; background: transparent; color: var(--text3);
       border: 1px solid var(--border2); border-radius: var(--radius); cursor: pointer;
@@ -763,6 +769,18 @@
     .import-badge.err  { background: var(--red-lt); color: var(--red); }
     .import-note { font-size: 11px; color: var(--text3); }
 
+    /* ══ RECONNECT PROMPT ════════════════════════════════════ */
+    /* Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/yt-bulk-editor */
+    /* Sits above the toast and stays until the user reconnects or disconnects */
+    .reconnect-banner {
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); z-index: 400;
+      display: flex; align-items: center; gap: 14px;
+      width: max-content; max-width: calc(100vw - 32px); padding: 12px 16px;
+      background: var(--surface); color: var(--text); font-size: 13px; line-height: 1.5;
+      border: 1px solid var(--red); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0,0,0,.25);
+    }
+    .reconnect-banner .btn { flex-shrink: 0; }
+
     /* ══ TOAST ═══════════════════════════════════════════════ */
     /* Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/yt-bulk-editor */
     .toast {
@@ -947,7 +965,7 @@
   </g>
 </svg>
       <span class="logo-lock"><span class="logo-name">Video <span class="logo-accent">Bulk</span> Editor</span><span class="logo-tag">Bulk Edit YouTube Videos</span></span>
-      <a id="appVersionBadge" class="version-badge" href="changelog/?from=app" target="_blank" rel="noopener noreferrer" title="View changelog" style="text-decoration:none">v2.3.3</a>
+      <a id="appVersionBadge" class="version-badge" href="changelog/?from=app" target="_blank" rel="noopener noreferrer" title="View changelog" style="text-decoration:none">v2.3.4</a>
     </a>
     <div id="channelBadge" class="channel-badge hidden">
       <span class="badge-dot"></span>
@@ -1180,7 +1198,7 @@
       <a href="https://chiragmehta.info" target="_blank" rel="noopener noreferrer">Chirag Mehta</a> &nbsp;·&nbsp;
       <a href="https://twitter.com/imchikachirag" target="_blank" rel="noopener noreferrer">@imchikachirag</a>
     </p>
-    <p style="font-size:11px;color:var(--text3)">Copyright 2026 Chirag Mehta. MIT License. &nbsp;·&nbsp; <span id="footerVersionSignin">v2.3.3</span></p>
+    <p style="font-size:11px;color:var(--text3)">Copyright 2026 Chirag Mehta. MIT License. &nbsp;·&nbsp; <span id="footerVersionSignin">v2.3.4</span></p>
   </div>
 
 </div>
@@ -1505,10 +1523,18 @@
         <a href="https://chiragmehta.info" target="_blank" rel="noopener noreferrer">Chirag Mehta</a> &nbsp;·&nbsp;
         <a href="https://twitter.com/imchikachirag" target="_blank" rel="noopener noreferrer">@imchikachirag</a>
       </p>
-      <p style="font-size:11px;color:var(--text3)">Copyright 2026 Chirag Mehta. MIT License. &nbsp;·&nbsp; <span id="footerVersion">v2.3.3</span></p>
+      <p style="font-size:11px;color:var(--text3)">Copyright 2026 Chirag Mehta. MIT License. &nbsp;·&nbsp; <span id="footerVersion">v2.3.4</span></p>
     </div>
 
   </div>
+</div>
+
+<!-- ══ RECONNECT PROMPT ═══════════════════════════════════════ -->
+<!-- Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/yt-bulk-editor -->
+<!-- Text is filled from STRINGS in editor.js. Shown when a save hits an expired session. -->
+<div id="reconnectBanner" class="reconnect-banner hidden" role="alert">
+  <span id="reconnectMsg"></span>
+  <button id="btnReconnect" class="btn btn-primary btn-sm"></button>
 </div>
 
 <!-- ══ TOAST ══════════════════════════════════════════════════ -->
