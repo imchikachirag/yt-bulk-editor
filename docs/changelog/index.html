@@ -259,6 +259,18 @@
     /* Copyright (c) 2026 Chirag Mehta - github.com/imchikachirag/yt-bulk-editor */
     .logo-lock { display: inline-flex; flex-direction: column; line-height: 1.12; }
     .logo-tag { font-size: 10px; font-weight: 400; color: var(--text2, #888); letter-spacing: .02em; white-space: nowrap; }
+    /* Mobile header: keep one compact row, round toggle, no breadcrumb wrap */
+    @media (max-width: 640px) {
+      .header { padding: 0 14px; gap: 8px; }
+      .header-left { gap: 8px; min-width: 0; }
+      .header-right { gap: 8px; flex-shrink: 0; }
+      .logo { font-size: 15px; }
+      .logo svg { flex-shrink: 0; }
+      .page-title { display: none; }
+      .btn { padding: 6px 10px; font-size: 12px; }
+      .btn-theme { flex-shrink: 0; }
+      .content { padding: calc(var(--header-h) + 24px) 16px 60px; }
+    }
   </style>
 </head>
 <body>
