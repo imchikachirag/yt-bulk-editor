@@ -316,14 +316,39 @@
 
   <div class="timeline">
 
-    <!-- v2.3.4 -->
+    <!-- v2.3.5 -->
     <div class="release latest">
       <div class="release-dot"></div>
       <div class="release-card open">
         <div class="release-header" onclick="toggleRelease(this)">
+          <span class="release-version">v2.3.5</span>
+          <span class="release-name">Unsaved Changes Protected Everywhere</span>
+          <span class="release-tag tag-latest">Latest</span>
+          <span class="release-date">Dec 2026</span>
+          <svg class="release-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="release-body">
+          <div class="release-summary">The app now asks before any action that would throw away unsaved changes.</div>
+          <div class="release-section section-fixed">
+            <div class="release-section-title">Bug Fix</div>
+            <ul>
+              <li>Asks you first if Refresh, Switch Channel or Disconnect would discard unsaved changes.</li>
+              <li>If a refresh fails, you return to your videos with your edits still there.</li>
+              <li>Privacy policy updated to explain how unsaved edits are kept in your browser while you reconnect.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- v2.3.4 -->
+    <div class="release feature">
+      <div class="release-dot"></div>
+      <div class="release-card">
+        <div class="release-header" onclick="toggleRelease(this)">
           <span class="release-version">v2.3.4</span>
           <span class="release-name">Safer Editing and Clearer Messages</span>
-          <span class="release-tag tag-latest">Latest</span>
+          <span class="release-tag tag-feature">Feature</span>
           <span class="release-date">Dec 2026</span>
           <svg class="release-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
         </div>
@@ -337,6 +362,8 @@
               <li>Prevents accidental double-saves.</li>
               <li>Asks you to reconnect if your session expires, and keeps your edits.</li>
               <li>Clearer message if sign-in is cancelled.</li>
+              <li>Safer preview when importing CSV files you received from someone else.</li>
+              <li>App updates now reach you without clearing your browser cache.</li>
             </ul>
           </div>
         </div>

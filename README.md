@@ -17,6 +17,10 @@ No more opening each YouTube video one by one. This tool loads all your videos i
 - Search and filter across all videos
 - Save row by row or save all changes at once
 - Export a full CSV backup of all video metadata
+- Import edits from a CSV and choose which fields to apply
+- Get a warning before unsaved edits would be lost
+- See problems with titles, descriptions and tags before anything is sent to YouTube
+- Reconnect after an expired session with your unsaved edits restored
 - Paginate through 10, 25, 50 or 100 videos per page
 
 ## Privacy and Architecture
@@ -28,7 +32,7 @@ This tool is built with privacy as the primary constraint, not an afterthought.
 1. You click "Sign in with Google" and are redirected to Google's own login page
 2. After you approve, Google sends a one-time code to our backend on Google Cloud Run
 3. The backend exchanges the code for an OAuth token and immediately redirects it to your browser as a URL fragment
-4. The token is stored in your browser's `sessionStorage` only  -  never written to any server, database, or log
+4. The token is stored in your browser's `sessionStorage` only  -  never written to any server, database, or log. Unsaved edits are held there too, only while you sign in again after an expired session
 5. All YouTube API calls go directly from your browser to YouTube. Our server is never involved again
 
 **What our server stores:** Nothing. Zero. The backend is a 60-line file with two routes. You can read every line at `backend/server.js`.
@@ -91,3 +95,11 @@ If this tool saved you time, please donate to any NGO of your choice. That is al
 ---
 
 *Copyright 2026 Chirag Mehta. Made with ❤️ in India.*
+
+## Tests
+
+No dependencies needed. All three must pass before a release:
+
+- `node tests/test.js` checks structure, versions and past fixes
+- `node tests/security.js` checks security rules
+- `node tests/behaviour.js` runs the real editor code against a fake page and a fake YouTube

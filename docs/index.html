@@ -58,7 +58,7 @@
     "description": "Free open source tool to bulk edit YouTube video titles, descriptions and tags in one place. Sort, filter, search, import and export CSV, and save every change at once.",
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "Web",
-    "softwareVersion": "2.3.4",
+    "softwareVersion": "2.3.5",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "author": {
       "@type": "Person",
@@ -77,6 +77,7 @@
       { "@type": "Question", "name": "Does it store my data or my Google token?", "acceptedAnswer": { "@type": "Answer", "text": "No. Nothing is stored on any server. Your sign-in token lives only in your browser tab and is cleared when you close it or click Disconnect. All video reads and edits go directly from your browser to YouTube." } },
       { "@type": "Question", "name": "What permissions does it ask for?", "acceptedAnswer": { "@type": "Answer", "text": "It requests permission to view and manage your YouTube videos so it can read your video list and save your title, description and tag edits. The OAuth app is verified by Google." } },
       { "@type": "Question", "name": "Can I undo a change or revoke access?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. You can revert any unsaved change before saving, and you can revoke access any time from your Google Account security settings or by clicking Disconnect." } },
+      { "@type": "Question", "name": "What happens to my unsaved edits if I leave or my session expires?", "acceptedAnswer": { "@type": "Answer", "text": "The app asks before you leave, refresh, switch channel or disconnect with unsaved edits. If your session expires while saving, choose Reconnect and sign in with the same account. Your edits wait in your browser tab and come back when your channel loads." } },
       { "@type": "Question", "name": "Does it work with Brand Accounts and multiple channels?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Sign in with the personal account that owns the Brand Account, then pick the channel you want to edit from the channel selector." } },
       { "@type": "Question", "name": "Can I bulk edit using a spreadsheet?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Export your videos to CSV, edit titles, descriptions or tags in any spreadsheet app, then import the file back. You choose which fields to apply on import." } }
     ]
@@ -965,7 +966,7 @@
   </g>
 </svg>
       <span class="logo-lock"><span class="logo-name">Video <span class="logo-accent">Bulk</span> Editor</span><span class="logo-tag">Bulk Edit YouTube Videos</span></span>
-      <a id="appVersionBadge" class="version-badge" href="changelog/?from=app" target="_blank" rel="noopener noreferrer" title="View changelog" style="text-decoration:none">v2.3.4</a>
+      <a id="appVersionBadge" class="version-badge" href="changelog/?from=app" target="_blank" rel="noopener noreferrer" title="View changelog" style="text-decoration:none">v2.3.5</a>
     </a>
     <div id="channelBadge" class="channel-badge hidden">
       <span class="badge-dot"></span>
@@ -1076,6 +1077,9 @@
         <div class="lp-card"><h3>Sort, filter and search</h3><p>Jump to the videos you need. Sort by title or date, filter to changed or saved rows, and search your library.</p></div>
         <div class="lp-card"><h3>Export to CSV</h3><p>Download all videos, or only the rows currently visible after a filter or search, as a clean CSV backup.</p></div>
         <div class="lp-card"><h3>Import from a spreadsheet</h3><p>Edit in Excel or Sheets, import the CSV back, and choose which fields to apply. Empty cells never overwrite.</p></div>
+        <div class="lp-card"><h3>Unsaved edits are protected</h3><p>The app asks before you close the page, refresh, switch channel or disconnect with changes you have not saved.</p></div>
+        <div class="lp-card"><h3>Problems caught before saving</h3><p>Empty titles, characters YouTube does not allow and tags over the limit are flagged on the row, with live character counters.</p></div>
+        <div class="lp-card"><h3>Reconnect without losing work</h3><p>If your session expires while you are saving, sign in again from the prompt and your unsaved edits come back.</p></div>
         <div class="lp-card"><h3>Light and dark mode</h3><p>A calm, readable interface that follows your system theme, with a one-tap toggle.</p></div>
         <div class="lp-card"><h3>Free and open source</h3><p>MIT licensed, no ads, no accounts. The full source is on GitHub for anyone to read or audit.</p></div>
       </div>
@@ -1105,7 +1109,7 @@
         <li><span class="lp-step-n">1</span><span><strong>Sign in with Google</strong> using the account that manages your YouTube channel. Brand Account users sign in as the personal account that owns the brand account.</span></li>
         <li><span class="lp-step-n">2</span><span><strong>Select your channel</strong> if you manage more than one.</span></li>
         <li><span class="lp-step-n">3</span><span><strong>Edit inline.</strong> Click any title, description or tags field. Changed fields highlight and show the original value above for reference.</span></li>
-        <li><span class="lp-step-n">4</span><span><strong>Save one row</strong> with its Save button, or use <strong>Save All</strong> to push every pending change at once.</span></li>
+        <li><span class="lp-step-n">4</span><span><strong>Save one row</strong> with its Save button, or use <strong>Save All</strong> to push every pending change at once. Rows that need a fix are flagged and not sent.</span></li>
         <li><span class="lp-step-n">5</span><span><strong>Sort, filter and search</strong> from the toolbar, and page through 10, 25 or 50 videos at a time.</span></li>
         <li><span class="lp-step-n">6</span><span><strong>Export or import CSV</strong> for a full backup, or to edit in a spreadsheet and load changes back.</span></li>
         <li><span class="lp-step-n">7</span><span><strong>Disconnect</strong> when done. This clears your token and revokes access at Google immediately.</span></li>
@@ -1120,6 +1124,7 @@
       <details class="lp-faq"><summary>Does it store my data or my Google token?<span class="lp-chev"></span></summary><div>No. Nothing is stored on any server. Your sign-in token lives only in your browser tab and is cleared when you close it or click Disconnect. All video reads and edits go directly from your browser to YouTube.</div></details>
       <details class="lp-faq"><summary>What permissions does it ask for, and is it safe?<span class="lp-chev"></span></summary><div>It asks to view and manage your YouTube videos so it can read your video list and save your title, description and tag edits. The OAuth app is verified by Google, and the full source code is public on GitHub.</div></details>
       <details class="lp-faq"><summary>Can I undo a change or revoke access?<span class="lp-chev"></span></summary><div>Yes. Revert any unsaved change before saving. To revoke access entirely, click Disconnect or remove the app from your Google Account security settings at any time.</div></details>
+      <details class="lp-faq"><summary>What happens to my unsaved edits if I leave or my session expires?<span class="lp-chev"></span></summary><div>The app asks before you leave, refresh, switch channel or disconnect with unsaved edits. If your session expires while saving, choose Reconnect and sign in with the same account. Your edits wait in your browser tab and come back when your channel loads.</div></details>
       <details class="lp-faq"><summary>Does it work with Brand Accounts and multiple channels?<span class="lp-chev"></span></summary><div>Yes. Sign in with the personal account that owns the Brand Account, then pick the channel you want to edit.</div></details>
       <details class="lp-faq"><summary>Can I bulk edit using a spreadsheet?<span class="lp-chev"></span></summary><div>Yes. Export to CSV, edit titles, descriptions or tags in any spreadsheet app, then import the file back and choose which fields to apply.</div></details>
     </div>
@@ -1198,7 +1203,7 @@
       <a href="https://chiragmehta.info" target="_blank" rel="noopener noreferrer">Chirag Mehta</a> &nbsp;·&nbsp;
       <a href="https://twitter.com/imchikachirag" target="_blank" rel="noopener noreferrer">@imchikachirag</a>
     </p>
-    <p style="font-size:11px;color:var(--text3)">Copyright 2026 Chirag Mehta. MIT License. &nbsp;·&nbsp; <span id="footerVersionSignin">v2.3.4</span></p>
+    <p style="font-size:11px;color:var(--text3)">Copyright 2026 Chirag Mehta. MIT License. &nbsp;·&nbsp; <span id="footerVersionSignin">v2.3.5</span></p>
   </div>
 
 </div>
@@ -1523,7 +1528,7 @@
         <a href="https://chiragmehta.info" target="_blank" rel="noopener noreferrer">Chirag Mehta</a> &nbsp;·&nbsp;
         <a href="https://twitter.com/imchikachirag" target="_blank" rel="noopener noreferrer">@imchikachirag</a>
       </p>
-      <p style="font-size:11px;color:var(--text3)">Copyright 2026 Chirag Mehta. MIT License. &nbsp;·&nbsp; <span id="footerVersion">v2.3.4</span></p>
+      <p style="font-size:11px;color:var(--text3)">Copyright 2026 Chirag Mehta. MIT License. &nbsp;·&nbsp; <span id="footerVersion">v2.3.5</span></p>
     </div>
 
   </div>
@@ -1591,6 +1596,6 @@
 </div>
 
 <!-- Keep ?v= equal to APP_VERSION so a page never runs a cached older script -->
-<script src="editor.js?v=2.3.4"></script>
+<script src="editor.js?v=2.3.5"></script>
 </body>
 </html>

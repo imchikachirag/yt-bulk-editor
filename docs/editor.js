@@ -17,7 +17,7 @@
 
 // ── Config ───────────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-const APP_VERSION = '2.3.4';
+const APP_VERSION = '2.3.5';
 const BACKEND_URL = window.YT_EDITOR_CONFIG?.backendUrl || 'https://youtube-bulk-editor-api-48045104741.asia-south1.run.app';
 const YT_BASE     = 'https://www.googleapis.com/youtube/v3';
 const TAGS_MAX    = 500; // YouTube's limit for all tags on a video combined
@@ -53,6 +53,11 @@ const STRINGS = {
   saveAllPartial:  (done, failed) => `${done} saved, ${failed} failed. Check the red rows.`,
   saveAllInvalid:  (done, invalid) => `${done} saved, ${invalid} not sent. Fix the notes on the red rows.`,
   saveAllExpired:   n => `${n} saved. Reconnect to save the rest.`,
+
+  // Asked before an action that would drop unsaved edits
+  discardRefresh: n => `Unsaved changes on ${plural(n, 'video')} will be lost if you refresh. Continue?`,
+  discardSwitch:  n => `Unsaved changes on ${plural(n, 'video')} will be lost if you switch channel. Continue?`,
+  discardSignOut: n => `Unsaved changes on ${plural(n, 'video')} will be lost if you disconnect. Continue?`,
 
   // Expired or revoked session
   sessionExpired:   'Your YouTube session has expired. Sign in again to keep saving. Your edits will be kept.',
@@ -216,6 +221,11 @@ function hasPendingChanges() {
   return Object.keys(editedVideos).length > 0;
 }
 
+// Asks before an in-app action drops unsaved edits. True means go ahead.
+function confirmDiscard(question) {
+  return !hasPendingChanges() || window.confirm(question(Object.keys(editedVideos).length));
+}
+
 // Native "leave site?" prompt while edits are unsaved. Browsers ignore custom text.
 window.addEventListener('beforeunload', e => {
   if (leavingForSignIn || !hasPendingChanges()) return;
@@ -255,6 +265,8 @@ function restorePendingEdits(channelId) {
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
 $('btnSwitchChannel').addEventListener('click', () => {
   if (cachedChannels.length > 1) {
+    if (!confirmDiscard(STRINGS.discardSwitch)) return;
+    editedVideos = {}; // the picker has no way back to these edits
     renderChannelPicker(cachedChannels);
     showScreen('picker');
   }
@@ -263,6 +275,7 @@ $('btnSwitchChannel').addEventListener('click', () => {
 // ── Sign out  -  revoke token at Google ────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
 $('btnSignOut').addEventListener('click', async () => {
+  if (!confirmDiscard(STRINGS.discardSignOut)) return;
   if (accessToken) {
     // Best-effort token revocation at Google
     try {
@@ -925,8 +938,8 @@ if (topPP) topPP.addEventListener('change', e => {
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
 $('btnRefresh').addEventListener('click', async () => {
   if (!accessToken) { showToast('Not signed in', 'error'); return; }
-  editedVideos = {};
-  savedRows    = new Set();
+  if (!confirmDiscard(STRINGS.discardRefresh)) return;
+  // Edits are cleared by loadVideos once fresh data arrives, so a failed refresh keeps them
   // Reset filter to All so table doesn't appear blank after refresh
   filterMode = 'all';
   const filterSel = $('filterSelect');
@@ -942,6 +955,9 @@ $('btnRefresh').addEventListener('click', async () => {
       await loadVideos(current);
     }
   } catch (e) {
+    if (e.message === 'Unauthorised') return; // ytFetch already sends the user to sign in
+    applyFiltersAndRender();
+    showScreen('editor');
     showToast(e.message, 'error');
   }
 });

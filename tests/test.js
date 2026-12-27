@@ -222,6 +222,8 @@ const regressions = [
   ['R19: Sign-in errors shown as plain sentences', editorJs?.includes("textContent = authErrorMessage(authError)")],
   // R21: Browsers could pair a cached script with a page from another version
   ['R21: Script link carries the current version', indexHtml?.includes(`src="editor.js?v=${currentVersion}"`)],
+  // R22: Search engines read a copy of the FAQ that must match the visible one
+  ['R22: FAQ data matches the visible FAQ', (indexHtml?.match(/class="lp-faq"/g) || []).length === (indexHtml?.match(/"@type": "Question"/g) || []).length],
   // R20: Repo standard, no em dashes in shipped files
   ['R20: No em dashes in app files', ![indexHtml, editorJs, privacyHtml, changelogHtml].some(f => f?.includes('\u2014'))],
 ];

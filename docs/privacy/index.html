@@ -130,7 +130,7 @@
 
 <div class="container">
   <h1>Privacy Policy</h1>
-  <p class="meta">Last updated: May 2026 &nbsp;·&nbsp; Effective immediately &nbsp;·&nbsp; by <a href="https://chiragmehta.info">Chirag Mehta</a></p>
+  <p class="meta">Last updated: December 2026 &nbsp;·&nbsp; Effective immediately &nbsp;·&nbsp; by <a href="https://chiragmehta.info">Chirag Mehta</a></p>
 
   <div class="privacy-highlight">
     <strong>The short version:</strong> Video Bulk Editor stores absolutely nothing about you. No database. No logs. No tracking. Your OAuth token lives only in your browser tab and is gone the moment you close it or click Disconnect. Your video data goes directly from your browser to YouTube  -  our server never sees it.
@@ -149,6 +149,7 @@
     <li>After you approve, Google sends a one-time code to our backend server (hosted on Google Cloud Run).</li>
     <li>Our server exchanges this code for an OAuth access token and immediately redirects it to your browser via a URL fragment (<code>#token=...</code>). URL fragments are never sent to servers or written to server logs.</li>
     <li>The token is stored in your browser's <code>sessionStorage</code> only. It is never written to any database, file, or external service.</li>
+    <li>If your session expires while you have unsaved edits and you choose to reconnect, those edits are kept in the same <code>sessionStorage</code> while you are on Google's sign-in page. They are put back and removed from there when your channel loads again, or removed when you click Disconnect or close the tab. They are never sent to our server.</li>
     <li>When you close the tab or click Disconnect, the token is deleted from <code>sessionStorage</code> and revoked at Google immediately.</li>
   </ul>
 
@@ -206,7 +207,7 @@
   <p>Video Bulk Editor does not share any Google user data with any third parties. There are no analytics services, advertising networks, data brokers, or other external services that receive your data. The only external service the app communicates with is the YouTube Data API (googleapis.com) to read and update your video metadata on your behalf.</p>
 
   <h2>Data Storage and Protection</h2>
-  <p>Video Bulk Editor stores no Google user data. The OAuth access token is held exclusively in your browser's <code>sessionStorage</code> for the duration of your active session. It is never written to any database, file, server log, or external service. Our backend server (Google Cloud Run) performs only the one-time OAuth code exchange and immediately forwards the token to your browser - it does not retain the token or any user data at any point. The complete server source code is publicly available at <a href="https://github.com/imchikachirag/yt-bulk-editor/blob/main/backend/server.js" target="_blank" rel="noopener noreferrer">github.com/imchikachirag/yt-bulk-editor</a> for independent verification.</p>
+  <p>Video Bulk Editor stores no Google user data. The OAuth access token is held exclusively in your browser's <code>sessionStorage</code> for the duration of your active session. Unsaved edits are held there too, only while you sign in again after an expired session. It is never written to any database, file, server log, or external service. Our backend server (Google Cloud Run) performs only the one-time OAuth code exchange and immediately forwards the token to your browser - it does not retain the token or any user data at any point. The complete server source code is publicly available at <a href="https://github.com/imchikachirag/yt-bulk-editor/blob/main/backend/server.js" target="_blank" rel="noopener noreferrer">github.com/imchikachirag/yt-bulk-editor</a> for independent verification.</p>
 
   <h2>Data Retention and Deletion</h2>
   <p>Since no Google user data is stored by Video Bulk Editor, there is no data to retain or delete on our end. The OAuth access token exists only in your browser's <code>sessionStorage</code> and is automatically removed when you close the browser tab.</p>
