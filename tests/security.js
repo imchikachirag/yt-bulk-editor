@@ -8,7 +8,7 @@ const fs   = require('fs');
 const path = require('path');
 
 const ROOT     = path.join(__dirname, '..');
-const FRONTEND = path.join(ROOT, 'frontend');
+const FRONTEND = path.join(ROOT, 'docs');
 const BACKEND  = path.join(ROOT, 'backend');
 
 let passed = 0, failed = 0;

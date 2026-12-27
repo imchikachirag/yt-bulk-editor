@@ -8,7 +8,7 @@ const fs   = require('fs');
 const path = require('path');
 
 const ROOT     = path.join(__dirname, '..');
-const FRONTEND = path.join(ROOT, 'frontend');
+const FRONTEND = path.join(ROOT, 'docs');
 const BACKEND  = path.join(ROOT, 'backend');
 
 let passed = 0, failed = 0, warnings = 0;
@@ -43,10 +43,10 @@ const packageJson = read(path.join(BACKEND, 'package.json'));
 // ── 1. File Integrity ────────────────────────────────────────
 section('File Integrity');
 [
-  ['frontend/index.html',          indexHtml],
-  ['frontend/editor.js',           editorJs],
-  ['frontend/privacy/index.html',  privacyHtml],
-  ['frontend/changelog/index.html',changelogHtml],
+  ['docs/index.html',          indexHtml],
+  ['docs/editor.js',           editorJs],
+  ['docs/privacy/index.html',  privacyHtml],
+  ['docs/changelog/index.html',changelogHtml],
   ['backend/server.js',            serverJs],
   ['backend/package.json',         packageJson],
 ].forEach(([name, content]) => {
