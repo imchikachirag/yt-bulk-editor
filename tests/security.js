@@ -47,6 +47,11 @@ unsafeInner.length === 0
   ? pass('innerHTML never receives raw user input (titles/descriptions/tags)')
   : fail('innerHTML never receives raw user input', `${unsafeInner.length} potential unsafe use(s)`);
 
+// CSV import preview shows text from a file the user may not have written
+editorJs.includes('${esc(r.vid)}') && editorJs.includes('${esc(r.title.substring(')
+  ? pass('CSV import preview escapes file content')
+  : fail('CSV import preview escapes file content');
+
 // textContent used for user-facing dynamic text
 allFront.includes('textContent')
   ? pass('textContent used for dynamic text rendering')

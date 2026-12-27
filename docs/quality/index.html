@@ -110,8 +110,8 @@
   </div>
   <div class="scoreboard">
     <div class="score-card version"><div class="score-number">v2.3.4</div><div class="score-label">Current Version</div></div>
-    <div class="score-card pass"><div class="score-number">104/104</div><div class="score-label">Functional Tests</div></div>
-    <div class="score-card security"><div class="score-number">38/38</div><div class="score-label">Security Checks</div></div>
+    <div class="score-card pass"><div class="score-number">105/105</div><div class="score-label">Functional Tests</div></div>
+    <div class="score-card security"><div class="score-number">39/39</div><div class="score-label">Security Checks</div></div>
     <div class="score-card bugs"><div class="score-number">5</div><div class="score-label">Bugs Fixed (v2.3.4)</div></div>
   </div>
 
@@ -258,8 +258,8 @@
 
   <div class="section">
     <div class="section-header" onclick="toggleSection(this)">
-      <span class="section-title">Regression Tests (20 checks)</span>
-      <span class="section-result all-pass">20/20 Passed</span>
+      <span class="section-title">Regression Tests (21 checks)</span>
+      <span class="section-result all-pass">21/21 Passed</span>
     </div>
     <div class="section-body">
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">R1: parseYTError strips HTML tags from API errors</span></div>
@@ -282,6 +282,7 @@
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">R18: Reconnect prompt on expired session</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">R19: Sign-in errors shown as plain sentences</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">R20: No em dashes in app files</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">R21: Script link carries the current version</span></div>
     </div>
   </div>
 
@@ -302,12 +303,13 @@
 
   <div class="section">
     <div class="section-header" onclick="toggleSection(this)">
-      <span class="section-title">Security: XSS Prevention (6 checks)</span>
-      <span class="section-result all-pass">6/6 Passed</span>
+      <span class="section-title">Security: XSS Prevention (7 checks)</span>
+      <span class="section-result all-pass">7/7 Passed</span>
     </div>
     <div class="section-body">
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">No eval() usage</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">innerHTML never receives raw user input</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">CSV import preview escapes file content</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">textContent used for dynamic text rendering</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">Toast uses textContent (not innerHTML)</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">API error messages stripped of HTML tags before display</span></div>

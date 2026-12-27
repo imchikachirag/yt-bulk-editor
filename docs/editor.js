@@ -1166,8 +1166,8 @@ function parseAndPreviewCSV(raw) {
       <td><span class="import-badge ${r.status}">${
         r.status === 'ok' ? 'Will Update' : r.status === 'skip' ? 'No Change' : 'Not Found'
       }</span></td>
-      <td style="font-family:monospace;font-size:11px">${r.vid}</td>
-      <td style="font-size:12px">${r.title.substring(0, 55)}${r.title.length > 55 ? '...' : ''}</td>
+      <td style="font-family:monospace;font-size:11px">${esc(r.vid)}</td>
+      <td style="font-size:12px">${esc(r.title.substring(0, 55))}${r.title.length > 55 ? '...' : ''}</td>
       <td style="font-size:12px;color:var(--text2)">${r.changes}</td>
     </tr>`).join('');
 

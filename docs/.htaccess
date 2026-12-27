@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Chirag Mehta
+# Browsers must check for a newer page or script on every visit. Unchanged
+# files still come from the browser cache, so this costs very little.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

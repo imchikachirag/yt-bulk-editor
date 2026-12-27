@@ -220,6 +220,8 @@ const regressions = [
   ['R18: Reconnect prompt on expired session',    editorJs?.includes('isAuthError: true') && indexHtml?.includes('id="reconnectBanner"')],
   // R19: Cancelling sign-in showed the raw code access_denied
   ['R19: Sign-in errors shown as plain sentences', editorJs?.includes("textContent = authErrorMessage(authError)")],
+  // R21: Browsers could pair a cached script with a page from another version
+  ['R21: Script link carries the current version', indexHtml?.includes(`src="editor.js?v=${currentVersion}"`)],
   // R20: Repo standard, no em dashes in shipped files
   ['R20: No em dashes in app files', ![indexHtml, editorJs, privacyHtml, changelogHtml].some(f => f?.includes('\u2014'))],
 ];
