@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quality Report - Video Bulk Editor v2.3.5</title>
+  <title>Quality Report - Video Bulk Editor v2.3.6</title>
   <meta name="description" content="Quality and test report for Video Bulk Editor: automated unit and security tests, plus release verification for the YouTube bulk editing tool.">
   <link rel="canonical" href="https://chiragmehta.info/yt-bulk-editor/quality/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://chiragmehta.info/yt-bulk-editor/quality/">
-  <meta property="og:title" content="Quality Report - Video Bulk Editor v2.3.5">
+  <meta property="og:title" content="Quality Report - Video Bulk Editor v2.3.6">
   <meta property="og:description" content="Quality and test report for Video Bulk Editor: automated unit and security tests, plus release verification for the YouTube bulk editing tool.">
   <meta name="twitter:card" content="summary">
   <meta name="robots" content="noindex, nofollow">
@@ -91,7 +91,7 @@
 <div class="header">
   <div class="header-left">
     <a href="../" class="logo"><svg width="20" height="20" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="120" height="120" rx="22" fill="#0f3460"/><rect x="16" y="46" width="88" height="60" rx="5" fill="#1a4a8a"/><rect x="16" y="22" width="88" height="28" rx="5" fill="#2471a3"/><clipPath id="ybe-clip-q"><rect x="16" y="22" width="88" height="28" rx="5"/></clipPath><g clip-path="url(#ybe-clip-q)"><rect x="16" y="22" width="88" height="28" fill="#17202a"/><polygon points="16,22 36,22 16,50" fill="white" opacity="0.9"/><polygon points="36,22 56,22 36,50 16,50" fill="#17202a"/><polygon points="56,22 76,22 56,50 36,50" fill="white" opacity="0.9"/><polygon points="76,22 96,22 76,50 56,50" fill="#17202a"/><polygon points="96,22 110,22 110,50 96,50 76,50" fill="white" opacity="0.9"/></g><polygon points="30,56 30,96 62,76" fill="white" opacity="0.92"/><rect x="70" y="54" width="26" height="4" rx="2" fill="#5dade2" opacity="0.85"/><rect x="70" y="64" width="20" height="4" rx="2" fill="#5dade2" opacity="0.65"/><rect x="70" y="74" width="24" height="4" rx="2" fill="#5dade2" opacity="0.45"/><rect x="70" y="84" width="16" height="4" rx="2" fill="#5dade2" opacity="0.3"/><g transform="translate(104,46) rotate(42)"><rect x="-4" y="-48" width="8" height="8" rx="2" fill="#bdc3c7"/><rect x="-4" y="-40" width="8" height="6" fill="#c0392b"/><rect x="-4" y="-34" width="8" height="30" rx="1.5" fill="#f5c518"/><rect x="-4" y="-34" width="2.5" height="30" rx="1" fill="#e8a000" opacity="0.45"/><polygon points="-4,-4 4,-4 5,4 -5,4" fill="#d4a050"/><polygon points="-4,4 4,4 0,14" fill="#2c1a0e"/></g></svg><span class="logo-lock"><span class="logo-name">Video <span class="logo-accent">Bulk</span> Editor</span><span class="logo-tag">Bulk Edit YouTube Videos</span></span></a>
-    <span class="version-pill">v2.3.5</span>
+    <span class="version-pill">v2.3.6</span>
     <span class="page-badge">Quality Report</span>
   </div>
   <button class="btn-theme" id="btnTheme" title="Toggle dark mode">
@@ -103,16 +103,16 @@
   <div class="report-header">
     <div class="report-title">Quality Report</div>
     <div class="report-meta">
-      <span>Version: v2.3.5</span>
+      <span>Version: v2.3.6</span>
       <span>Release: December 2026</span>
-      <span>Test suite: tests/test.js + tests/behaviour.js + tests/security.js</span>
+      <span>Test suite: tests/test.js + tests/behaviour.js + tests/page.js + tests/security.js</span>
     </div>
   </div>
   <div class="scoreboard">
-    <div class="score-card version"><div class="score-number">v2.3.5</div><div class="score-label">Current Version</div></div>
-    <div class="score-card pass"><div class="score-number">120/120</div><div class="score-label">Functional Tests</div></div>
+    <div class="score-card version"><div class="score-number">v2.3.6</div><div class="score-label">Current Version</div></div>
+    <div class="score-card pass"><div class="score-number">132/132</div><div class="score-label">Functional Tests</div></div>
     <div class="score-card security"><div class="score-number">39/39</div><div class="score-label">Security Checks</div></div>
-    <div class="score-card bugs"><div class="score-number">2</div><div class="score-label">Bugs Fixed (v2.3.5)</div></div>
+    <div class="score-card bugs"><div class="score-number">3</div><div class="score-label">Bugs Fixed (v2.3.6)</div></div>
   </div>
 
   <div class="section">
@@ -137,7 +137,7 @@
       <span class="section-result all-pass">5/5 Passed</span>
     </div>
     <div class="section-body">
-      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">APP_VERSION defined: v2.3.5</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">APP_VERSION defined: v2.3.6</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">index.html version badge href</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">index.html footer version</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">changelog page exists</span></div>
@@ -258,8 +258,8 @@
 
   <div class="section">
     <div class="section-header" onclick="toggleSection(this)">
-      <span class="section-title">Regression Tests (22 checks)</span>
-      <span class="section-result all-pass">22/22 Passed</span>
+      <span class="section-title">Regression Tests (25 checks)</span>
+      <span class="section-result all-pass">25/25 Passed</span>
     </div>
     <div class="section-body">
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">R1: parseYTError strips HTML tags from API errors</span></div>
@@ -284,13 +284,16 @@
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">R20: No em dashes in app files</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">R21: Script link carries the current version</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">R22: FAQ data matches the visible FAQ</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">R23: Outdated page reloads itself</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">R24: No inline text in toasts and loading messages</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">R25: Closing the tab is never described as revoking access</span></div>
     </div>
   </div>
 
   <div class="section">
     <div class="section-header" onclick="toggleSection(this)">
-      <span class="section-title">Behaviour Tests, running the real editor code (14 checks)</span>
-      <span class="section-result all-pass">14/14 Passed</span>
+      <span class="section-title">Behaviour Tests, running the real editor code (17 checks)</span>
+      <span class="section-result all-pass">17/17 Passed</span>
     </div>
     <div class="section-body">
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">Leaving warns only while edits are unsaved</span></div>
@@ -299,6 +302,9 @@
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">Accepting a refresh discards edits and reloads</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">Accepting a channel switch discards edits and opens the picker</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">A failed refresh returns to the editor with edits intact</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">A refresh that finds no channels returns to the editor</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">An outdated page reloads once, a current page never does</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">CSV import applies only the ticked fields that changed</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">Invalid titles, descriptions and tags are never sent</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">Tags are counted the way YouTube counts them</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">Double-clicking Save sends one update</span></div>
@@ -307,6 +313,21 @@
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">Expired session stops Save All, then reconnect restores the edits</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">Sign-in errors are plain sentences and never echo unknown text</span></div>
       <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">CSV preview escapes file content and skips blank lines</span></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="section-title">Real Page Tests, in Chrome (6 checks)</span>
+      <span class="section-result all-pass">6/6 Passed</span>
+    </div>
+    <div class="section-body">
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">Every element id used by editor.js exists in index.html</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">Signing in reaches the editor with no page errors</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">An expired session shows Reconnect, and edits come back</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">Refresh, Switch Channel and Disconnect ask first, then work</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">An old page left in the browser cache updates itself and signs in</span></div>
+      <div class="check-row pass"><span class="check-icon">✅</span><span class="check-text">The editor still works if the old page cannot be updated</span></div>
     </div>
   </div>
 
@@ -387,7 +408,36 @@
   </div>
 
   <div class="bugs-section">
-    <div class="bugs-title">What Changed in v2.3.5</div>
+    <div class="bugs-title">What Changed in v2.3.6</div>
+    <div class="bug-item">
+      <span class="bug-tag fixed">FIXED</span>
+      <div class="bug-desc">
+        <strong>Sign-in no longer gets stuck on the loading screen</strong>
+        A browser could pair an older cached page with the newer app script, which stopped the script. The app now detects an older page and updates it, and a missing page element can no longer stop the app.
+      </div>
+    </div>
+    <div class="bug-item">
+      <span class="bug-tag fixed">FIXED</span>
+      <div class="bug-desc">
+        <strong>Refresh with no channels no longer gets stuck</strong>
+        If YouTube returns no channels during a refresh, the app returns to the editor with a message.
+      </div>
+    </div>
+    <div class="bug-item">
+      <span class="bug-tag fixed">FIXED</span>
+      <div class="bug-desc">
+        <strong>Privacy wording corrected</strong>
+        Closing the tab removes the token from your browser. Only Disconnect also revokes access at Google.
+      </div>
+    </div>
+    <div class="bug-item">
+      <span class="bug-tag new">NEW</span>
+      <div class="bug-desc">
+        <strong>Real page tests</strong>
+        A new test suite opens the real page in Chrome and checks sign-in, reconnecting, unsaved edit prompts and older cached pages.
+      </div>
+    </div>
+    <div class="bugs-title" style="margin-top:20px;">What Changed in v2.3.5</div>
     <div class="bug-item">
       <span class="bug-tag fixed">FIXED</span>
       <div class="bug-desc">

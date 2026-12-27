@@ -133,7 +133,7 @@
   <p class="meta">Last updated: December 2026 &nbsp;·&nbsp; Effective immediately &nbsp;·&nbsp; by <a href="https://chiragmehta.info">Chirag Mehta</a></p>
 
   <div class="privacy-highlight">
-    <strong>The short version:</strong> Video Bulk Editor stores absolutely nothing about you. No database. No logs. No tracking. Your OAuth token lives only in your browser tab and is gone the moment you close it or click Disconnect. Your video data goes directly from your browser to YouTube  -  our server never sees it.
+    <strong>The short version:</strong> Video Bulk Editor stores absolutely nothing about you. No database. No logs. No tracking. Your OAuth token lives only in your browser tab and is removed from your browser the moment you close it or click Disconnect. Your video data goes directly from your browser to YouTube  -  our server never sees it.
   </div>
 
   <h2>What data we collect</h2>
@@ -150,7 +150,8 @@
     <li>Our server exchanges this code for an OAuth access token and immediately redirects it to your browser via a URL fragment (<code>#token=...</code>). URL fragments are never sent to servers or written to server logs.</li>
     <li>The token is stored in your browser's <code>sessionStorage</code> only. It is never written to any database, file, or external service.</li>
     <li>If your session expires while you have unsaved edits and you choose to reconnect, those edits are kept in the same <code>sessionStorage</code> while you are on Google's sign-in page. They are put back and removed from there when your channel loads again, or removed when you click Disconnect or close the tab. They are never sent to our server.</li>
-    <li>When you close the tab or click Disconnect, the token is deleted from <code>sessionStorage</code> and revoked at Google immediately.</li>
+    <li>When you close the tab, the token is removed from your browser's <code>sessionStorage</code> and no longer exists in your browser. Closing the tab does not revoke the token at Google.</li>
+    <li>When you click Disconnect, the token is removed from <code>sessionStorage</code> and its access is revoked at Google immediately.</li>
   </ul>
 
   <h2>How your video data is handled</h2>
@@ -183,7 +184,7 @@
   <p>If this policy changes, the updated date at the top of this page will be updated. Since we collect no data, there is nothing substantive to change.</p>
 
   <h2>Revoking access and deleting your data</h2>
-  <p>Since Video Bulk Editor stores no data about you, there is nothing to delete on our end. Your OAuth access token exists only in your browser's <code>sessionStorage</code> for the duration of your session and is automatically removed when you close the tab.</p>
+  <p>Since Video Bulk Editor stores no data about you, there is nothing to delete on our end. Your OAuth access token exists only in your browser's <code>sessionStorage</code> for the duration of your session and is automatically removed from your browser when you close the tab. Closing the tab does not revoke access at Google.</p>
   <p>To revoke this tool's access to your YouTube account at any time:</p>
   <ul>
     <li>Click the <strong>Disconnect</strong> button inside the app. This immediately removes the token from your browser and revokes it at Google.</li>
@@ -210,7 +211,7 @@
   <p>Video Bulk Editor stores no Google user data. The OAuth access token is held exclusively in your browser's <code>sessionStorage</code> for the duration of your active session. Unsaved edits are held there too, only while you sign in again after an expired session. It is never written to any database, file, server log, or external service. Our backend server (Google Cloud Run) performs only the one-time OAuth code exchange and immediately forwards the token to your browser - it does not retain the token or any user data at any point. The complete server source code is publicly available at <a href="https://github.com/imchikachirag/yt-bulk-editor/blob/main/backend/server.js" target="_blank" rel="noopener noreferrer">github.com/imchikachirag/yt-bulk-editor</a> for independent verification.</p>
 
   <h2>Data Retention and Deletion</h2>
-  <p>Since no Google user data is stored by Video Bulk Editor, there is no data to retain or delete on our end. The OAuth access token exists only in your browser's <code>sessionStorage</code> and is automatically removed when you close the browser tab.</p>
+  <p>Since no Google user data is stored by Video Bulk Editor, there is no data to retain or delete on our end. The OAuth access token exists only in your browser's <code>sessionStorage</code> and is automatically removed from your browser when you close the tab. Closing the tab does not revoke access at Google.</p>
   <p>To permanently remove this app's access to your Google account:</p>
   <ul>
     <li>Click the <strong>Disconnect</strong> button inside the app. This immediately clears the token from your browser and revokes the app's access at Google.</li>

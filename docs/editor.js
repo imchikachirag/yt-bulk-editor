@@ -17,7 +17,7 @@
 
 // ── Config ───────────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-const APP_VERSION = '2.3.5';
+const APP_VERSION = '2.3.6';
 const BACKEND_URL = window.YT_EDITOR_CONFIG?.backendUrl || 'https://youtube-bulk-editor-api-48045104741.asia-south1.run.app';
 const YT_BASE     = 'https://www.googleapis.com/youtube/v3';
 const TAGS_MAX    = 500; // YouTube's limit for all tags on a video combined
@@ -26,13 +26,49 @@ const TAGS_MAX    = 500; // YouTube's limit for all tags on a video combined
 // on Google's sign-in page during a reconnect. Removed as soon as they return.
 const PENDING_EDITS_KEY = 'yt_editor_pending_edits';
 
+// sessionStorage key that stops an outdated page from reloading more than once
+const PAGE_RELOAD_KEY = 'yt_editor_page_reload';
+
 // ── Strings ──────────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
 // User-facing text lives here so wording can be reviewed in one place.
-// Values are plain text and must be rendered with textContent, never innerHTML.
+// Values are plain text: render them with textContent, or through esc() inside
+// a row template. Never put them in innerHTML directly.
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const STRINGS = {
+  // Loading screen
+  loadingChannels: 'Fetching your YouTube channels...',
+  loadingVideos:   'Loading your videos...',
+  loadingCount: n => `${n} videos loaded...`,
+  refreshing:      'Refreshing...',
+  videosLoaded: n => `Loaded ${n} videos`,
+
+  // Account and YouTube errors
+  notSignedIn:     'Not signed in',
+  signInAgain:     'Session expired. Please sign in again.',
+  disconnected:    'Disconnected. Token revoked at Google.',
+  noChannels:      'No YouTube channels found for this account.',
+  noUploads:       'Could not find uploads playlist for this channel.',
+  quotaExceeded:   'Daily YouTube API quota exceeded. Resets at 12:30 PM IST tomorrow.',
+  unknownError:    'Unknown error',
+
+  // Video table
+  titlePlaceholder: 'Video title...',
+  descPlaceholder:  'Video description...',
+  tagsPlaceholder:  'tag1, tag2, tag3...',
+  tagsHint:         'Comma separated',
+  editHint:         'Click any field to edit',
+  openOnYouTube:    'Open on YouTube',
+  saveButton:       'Save',
+  revertButton:     'Revert',
+  original:  value => `Original: ${value}`,
+  charCount: (len, max) => `${len} / ${max}`,
+  showing: (start, end, total) => `Showing ${start} to ${end} of ${plural(total, 'video')}`,
+  noMatches:        'No videos match your filters',
+  videoCount: (shown, total, edited) => `${shown} of ${total} videos${edited ? ` · ${edited} edited` : ''}`,
+
   // Row status badges
+  statusEdited: 'Edited',
   statusSaving: 'Saving...',
   statusSaved:  'Saved',
   statusError:  'Error',
@@ -73,7 +109,35 @@ const STRINGS = {
     temporarily_unavailable: 'Google sign-in is temporarily unavailable. Please try again in a few minutes.',
     'Invalid or expired login session. Please try again.': 'Your sign-in took too long or was interrupted. Please try again.'
   },
-  authErrorDefault: 'Sign-in did not complete. Please try again.'
+  authErrorDefault: 'Sign-in did not complete. Please try again.',
+
+  // CSV export
+  exportNone:       'No videos visible to export',
+  exportAllDone:     n => `CSV downloaded (${n} videos)`,
+  exportVisibleDone: n => `CSV downloaded (${n} visible videos)`,
+
+  // CSV import
+  importNoVideos:   'No videos loaded yet',
+  importFailed:   msg => `Failed to read CSV: ${msg}`,
+  importUnreadable: 'Could not read the file. Please try again.',
+  importEmpty:      'CSV appears empty',
+  importNoIdColumn: 'CSV missing "Video ID" column. Make sure the header row has a "Video ID" column.',
+  importNoChanges: n => `No changes found in ${plural(n, 'row')}. The imported file matches your current data.`,
+  importWillUpdate: 'will update',
+  importUnchanged:  'no changes',
+  importNotFound:   'not found in channel',
+  importRows:     n => `${n} rows in file`,
+  importBadges:     { ok: 'Will Update', skip: 'No Change', err: 'Not Found' },
+  importRowMissing: 'Not in loaded channel',
+  importRowSame:    'No changes',
+  importFields:     { title: 'Title', description: 'Description', tags: 'Tags' },
+  importNote:     n => `${plural(n, 'video')} will be marked as edited. Review each row before saving.`,
+  importNothing:    'Nothing to import.',
+  importApplied:  n => `${n} video${n > 1 ? 's' : ''} loaded  -  review edits and save`,
+
+  // Feedback form
+  feedbackEmpty:    'Please write your feedback before sending.',
+  feedbackOpening:  'Opening your email client...'
 };
 
 // ── Dark Theme ───────────────────────────────────────────────
@@ -118,7 +182,40 @@ const screens = {
   editor:  $('screenEditor')
 };
 
+// Adds a listener if the element exists. A missing element disables that one
+// control and is reported in the console, it must never stop the whole script.
+function on(id, type, handler) {
+  const el = $(id);
+  if (el) el.addEventListener(type, handler);
+  else console.warn(`Page element missing: ${id}`);
+}
+
+// ── Outdated page check ──────────────────────────────────────
+// Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/yt-bulk-editor
+// A browser can still hold an older index.html, most often for the address
+// Google sign-in returns to (/?auth=success), and pair it with this newer
+// script. The page names its version in the script link, so a mismatch means
+// the page is old. Reloading once fetches the current page, and the sign-in
+// token in the URL hash survives a reload. Returns true if a reload started.
+function reloadIfOutdated(scriptUrl) {
+  try {
+    if (!scriptUrl || new URL(scriptUrl).searchParams.get('v') === APP_VERSION) {
+      sessionStorage.removeItem(PAGE_RELOAD_KEY);
+      return false;
+    }
+    if (sessionStorage.getItem(PAGE_RELOAD_KEY)) return false; // tried already, carry on
+    sessionStorage.setItem(PAGE_RELOAD_KEY, '1');
+  } catch (_) {
+    return false; // storage blocked: without the marker a reload could loop
+  }
+  window.location.reload();
+  return true;
+}
+const isReloading = reloadIfOutdated(document.currentScript?.src);
+
 // ── State ─────────────────────────────────────────────────────
+// Everything shared is declared here, above all code that can use it, so an
+// early call can never reach a variable that does not exist yet.
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
 let accessToken  = null;
 let allVideos    = [];
@@ -133,6 +230,10 @@ let searchQuery  = '';
 let isBulkSaving = false;       // true while Save All runs, also suppresses per-row toasts
 let savingRows   = new Set();   // video ids with an update request in flight
 let leavingForSignIn = false;   // true once edits are parked for a reconnect
+let cachedChannels   = [];
+let currentChannelId = null;    // tracks selected channel so refresh stays on the right one
+let importParsed     = [];      // populated by parseAndPreviewCSV, consumed by btnConfirmImport
+let toastTimer       = null;    // hides the current toast
 
 // ── Screen switcher ───────────────────────────────────────────
 function showScreen(name) {
@@ -151,6 +252,9 @@ function setLoading(msg, count = '') {
 // Hash fragments are never sent to servers or written to logs.
 // We read it once, store in sessionStorage, then clean the URL.
 window.addEventListener('DOMContentLoaded', () => {
+  if (isReloading) return; // leave the token in the URL for the fresh page
+  initReconnectPrompt();
+
   // Set version badge from constant
   const vBadge = $('appVersionBadge');
   if (vBadge) {
@@ -207,7 +311,7 @@ function startSignIn() {
   }
   window.location.href = `${BACKEND_URL}/auth/login`;
 }
-$('btnSignIn').addEventListener('click', startSignIn);
+on('btnSignIn', 'click', startSignIn);
 
 // Turns the ?auth_error= value into a readable sentence. Unknown values are
 // never echoed back, so a crafted link cannot put its own text on the page.
@@ -237,9 +341,19 @@ window.addEventListener('pageshow', () => { leavingForSignIn = false; });
 
 // ── Reconnect after an expired session ───────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-$('reconnectMsg').textContent = STRINGS.sessionExpired;
-$('btnReconnect').textContent = STRINGS.reconnectButton;
-$('btnReconnect').addEventListener('click', startSignIn);
+function initReconnectPrompt() {
+  const msg = $('reconnectMsg'), btn = $('btnReconnect');
+  if (msg) msg.textContent = STRINGS.sessionExpired;
+  if (btn) btn.textContent = STRINGS.reconnectButton;
+  on('btnReconnect', 'click', startSignIn);
+}
+
+// Shows or hides the prompt. Without the prompt element a toast says the same.
+function showReconnectPrompt(show) {
+  const banner = $('reconnectBanner');
+  if (banner) banner.classList.toggle('hidden', !show);
+  else if (show) showToast(STRINGS.sessionExpired, 'error');
+}
 
 function readPendingEdits() {
   try {
@@ -263,7 +377,7 @@ function restorePendingEdits(channelId) {
 
 // ── Switch Channel ────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-$('btnSwitchChannel').addEventListener('click', () => {
+on('btnSwitchChannel', 'click', () => {
   if (cachedChannels.length > 1) {
     if (!confirmDiscard(STRINGS.discardSwitch)) return;
     editedVideos = {}; // the picker has no way back to these edits
@@ -274,7 +388,7 @@ $('btnSwitchChannel').addEventListener('click', () => {
 
 // ── Sign out  -  revoke token at Google ────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-$('btnSignOut').addEventListener('click', async () => {
+on('btnSignOut', 'click', async () => {
   if (!confirmDiscard(STRINGS.discardSignOut)) return;
   if (accessToken) {
     // Best-effort token revocation at Google
@@ -284,7 +398,7 @@ $('btnSignOut').addEventListener('click', async () => {
   }
   sessionStorage.removeItem('yt_editor_token');
   sessionStorage.removeItem(PENDING_EDITS_KEY);
-  $('reconnectBanner').classList.add('hidden');
+  showReconnectPrompt(false);
   accessToken  = null;
   allVideos    = [];
   editedVideos = {};
@@ -292,7 +406,7 @@ $('btnSignOut').addEventListener('click', async () => {
   $('channelBadge').classList.add('hidden');
   ['exportBtnGroup', 'btnImport', 'btnSaveAll', 'btnSignOut', 'btnSwitchChannel'].forEach(id => $(id).classList.add('hidden'));
   showScreen('signIn');
-  showToast('Disconnected. Token revoked at Google.', 'success');
+  showToast(STRINGS.disconnected, 'success');
 });
 
 // ── Authenticated YouTube API fetch ──────────────────────────
@@ -301,12 +415,12 @@ $('btnSignOut').addEventListener('click', async () => {
 // The backend server is never involved in these requests.
 function parseYTError(err) {
   // Strip any HTML tags from error messages (e.g. YouTube quota error contains <a> tags)
-  const raw = (typeof err === 'string' ? err : err?.message || 'Unknown error');
+  const raw = (typeof err === 'string' ? err : err?.message || STRINGS.unknownError);
   const stripped = raw.replace(/<[^>]*>/g, '').trim();
 
   // Detect quota exceeded
   if (stripped.toLowerCase().includes('quota') || stripped.toLowerCase().includes('exceeded')) {
-    return { msg: 'Daily YouTube API quota exceeded. Resets at 12:30 PM IST tomorrow.', type: 'quota' };
+    return { msg: STRINGS.quotaExceeded, type: 'quota' };
   }
   return { msg: stripped, type: 'error' };
 }
@@ -317,7 +431,7 @@ async function ytFetch(path) {
   });
   if (res.status === 401) {
     sessionStorage.removeItem('yt_editor_token');
-    showToast('Session expired. Please sign in again.', 'error');
+    showToast(STRINGS.signInAgain, 'error');
     setTimeout(() => showScreen('signIn'), 1500);
     throw new Error('Unauthorised');
   }
@@ -357,18 +471,14 @@ async function ytUpdate(videoId, snippet) {
 
 // ── Load channels ─────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-let cachedChannels   = [];
-let importParsed     = []; // populated by parseAndPreviewCSV, consumed by btnConfirmImport
-let currentChannelId = null; // tracks selected channel so refresh stays on the right one
-
 async function loadChannels() {
-  setLoading('Fetching your YouTube channels...');
+  setLoading(STRINGS.loadingChannels);
   try {
     const data     = await ytFetch('/channels?part=snippet,contentDetails&mine=true&maxResults=50');
     const channels = data.items || [];
     cachedChannels = channels;
     if (!channels.length) {
-      showToast('No YouTube channels found for this account.', 'error');
+      showToast(STRINGS.noChannels, 'error');
       showScreen('signIn');
       return;
     }
@@ -410,7 +520,7 @@ function renderChannelPicker(channels) {
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
 async function loadVideos(channel) {
   currentChannelId = channel.id; // track so refresh stays on the selected channel
-  setLoading('Loading your videos...');
+  setLoading(STRINGS.loadingVideos);
   try {
     const thumb = channel.snippet?.thumbnails?.default?.url || '';
     $('channelThumb').src = thumb;
@@ -418,7 +528,7 @@ async function loadVideos(channel) {
     $('channelBadge').classList.remove('hidden');
 
     const uploadPlaylist = channel.contentDetails?.relatedPlaylists?.uploads;
-    if (!uploadPlaylist) throw new Error('Could not find uploads playlist for this channel.');
+    if (!uploadPlaylist) throw new Error(STRINGS.noUploads);
 
     allVideos = [];
     let pageToken = '';
@@ -434,7 +544,7 @@ async function loadVideos(channel) {
         const chunk  = ids.slice(i, i + 50).join(',');
         const detail = await ytFetch(`/videos?part=snippet,status,statistics,contentDetails&id=${chunk}&maxResults=50`);
         allVideos.push(...(detail.items || []));
-        $('loadingCount').textContent = `${allVideos.length} videos loaded...`;
+        $('loadingCount').textContent = STRINGS.loadingCount(allVideos.length);
       }
       pageToken = page.nextPageToken || '';
     } while (pageToken);
@@ -446,7 +556,7 @@ async function loadVideos(channel) {
 
     applyFiltersAndRender();
     showScreen('editor');
-    $('reconnectBanner').classList.add('hidden');
+    showReconnectPrompt(false);
     $('exportBtnGroup').classList.remove('hidden');
     $('btnImport').classList.remove('hidden');
     $('btnSaveAll').classList.remove('hidden');
@@ -455,7 +565,7 @@ async function loadVideos(channel) {
     if (cachedChannels.length > 1) {
       $('btnSwitchChannel').classList.remove('hidden');
     }
-    showToast(restored ? STRINGS.editsRestored(restored) : `Loaded ${allVideos.length} videos`, 'success');
+    showToast(restored ? STRINGS.editsRestored(restored) : STRINGS.videosLoaded(allVideos.length), 'success');
   } catch (e) {
     if (e.message !== 'Unauthorised') showToast(e.message, 'error');
     showScreen('signIn');
@@ -514,8 +624,8 @@ function renderPage() {
     const ytUrl     = `https://www.youtube.com/watch?v=${id}`;
     const rowClass  = 'video-row' + (isChanged ? ' changed' : '') + (isSaved && !isChanged ? ' saved' : '');
     const statusHtml = isChanged
-      ? '<span class="status-changed">Edited</span>'
-      : (isSaved ? '<span class="status-saved">Saved</span>' : '');
+      ? `<span class="status-changed">${esc(STRINGS.statusEdited)}</span>`
+      : (isSaved ? `<span class="status-saved">${esc(STRINGS.statusSaved)}</span>` : '');
 
     const tr = document.createElement('tr');
     tr.className   = rowClass;
@@ -524,34 +634,34 @@ function renderPage() {
       <td class="row-num">${globalIdx}</td>
       <td class="thumb-wrap">
         ${thumb
-          ? `<a href="${ytUrl}" target="_blank" rel="noopener noreferrer" title="Open on YouTube"><img src="${thumb}" alt="" loading="lazy"></a>`
+          ? `<a href="${ytUrl}" target="_blank" rel="noopener noreferrer" title="${esc(STRINGS.openOnYouTube)}"><img src="${thumb}" alt="" loading="lazy"></a>`
           : `<div class="thumb-placeholder"></div>`}
       </td>
       <td><div class="field-wrap" data-field="title">
         <div class="field-original"></div>
-        <textarea class="editable title-field" data-vid="${id}" data-field="title" maxlength="100" placeholder="Video title...">${esc(editedVideos[id]?.title ?? sn.title ?? '')}</textarea>
-        <span class="char-count" data-max="100">${(editedVideos[id]?.title ?? sn.title ?? '').length} / 100</span>
+        <textarea class="editable title-field" data-vid="${id}" data-field="title" maxlength="100" placeholder="${esc(STRINGS.titlePlaceholder)}">${esc(editedVideos[id]?.title ?? sn.title ?? '')}</textarea>
+        <span class="char-count" data-max="100"></span>
       </div></td>
       <td><div class="field-wrap" data-field="description">
         <div class="field-original"></div>
-        <textarea class="editable desc-field" data-vid="${id}" data-field="description" maxlength="5000" placeholder="Video description...">${esc(editedVideos[id]?.description ?? sn.description ?? '')}</textarea>
-        <span class="char-count" data-max="5000">${(editedVideos[id]?.description ?? sn.description ?? '').length} / 5000</span>
+        <textarea class="editable desc-field" data-vid="${id}" data-field="description" maxlength="5000" placeholder="${esc(STRINGS.descPlaceholder)}">${esc(editedVideos[id]?.description ?? sn.description ?? '')}</textarea>
+        <span class="char-count" data-max="5000"></span>
       </div></td>
       <td><div class="field-wrap" data-field="tags">
         <div class="field-original"></div>
-        <textarea class="editable tags-field" data-vid="${id}" data-field="tags" maxlength="${TAGS_MAX}" placeholder="tag1, tag2, tag3...">${esc(editedVideos[id]?.tags ?? tags)}</textarea>
+        <textarea class="editable tags-field" data-vid="${id}" data-field="tags" maxlength="${TAGS_MAX}" placeholder="${esc(STRINGS.tagsPlaceholder)}">${esc(editedVideos[id]?.tags ?? tags)}</textarea>
         <div class="tags-meta">
-          <span class="tags-hint">Comma separated</span>
+          <span class="tags-hint">${esc(STRINGS.tagsHint)}</span>
           <span class="char-count" data-max="${TAGS_MAX}"></span>
         </div>
       </div></td>
       <td><span class="row-status" data-vid="${id}">${statusHtml}</span></td>
       <td><div class="action-col">
-        <div class="edit-hint" title="Click any field to edit">
+        <div class="edit-hint" title="${esc(STRINGS.editHint)}">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         </div>
-        <button class="btn-save-row" data-vid="${id}">Save</button>
-        <button class="btn-revert-row" data-vid="${id}">Revert</button>
+        <button class="btn-save-row" data-vid="${id}">${esc(STRINGS.saveButton)}</button>
+        <button class="btn-revert-row" data-vid="${id}">${esc(STRINGS.revertButton)}</button>
       </div></td>`;
     tbody.appendChild(tr);
 
@@ -566,7 +676,7 @@ function renderPage() {
           wrap.classList.add('changed');
           el.classList.add('is-changed');
           const origEl = wrap.querySelector('.field-original');
-          if (origEl) origEl.textContent = `Original: ${origVal}`;
+          if (origEl) origEl.textContent = STRINGS.original(origVal);
         }
       });
       // Rows edited off screen or by CSV import get their notes when shown
@@ -607,8 +717,8 @@ function renderPagination() {
   const start      = Math.min((currentPage-1)*perPage+1, total);
   const end        = Math.min(currentPage*perPage, total);
   const infoText   = total > 0
-    ? `Showing ${start} to ${end} of ${total} video${total!==1?'s':''}`
-    : 'No videos match your filters';
+    ? STRINGS.showing(start, end, total)
+    : STRINGS.noMatches;
 
   ['paginationInfo','paginationInfoTop'].forEach(id => {
     const el = $(id);
@@ -647,8 +757,7 @@ function renderPagination() {
 
 function updateVideoCount() {
   const changed = Object.keys(editedVideos).length;
-  $('videoCount').textContent = `${filteredVids.length} of ${allVideos.length} videos` +
-    (changed ? ` · ${changed} edited` : '');
+  $('videoCount').textContent = STRINGS.videoCount(filteredVids.length, allVideos.length, changed);
 }
 
 // ── Field input handler ───────────────────────────────────────
@@ -674,7 +783,7 @@ function onFieldInput(e) {
   wrap.classList.toggle('changed', changed);
   el.classList.toggle('is-changed', changed);
   const origEl = wrap.querySelector('.field-original');
-  if (origEl) origEl.textContent = changed ? `Original: ${origVal}` : '';
+  if (origEl) origEl.textContent = changed ? STRINGS.original(origVal) : '';
 
   refreshCharCount(el);
   setFieldNote(wrap, ''); // validated again on the next save
@@ -691,12 +800,12 @@ function onFieldInput(e) {
   if (!anyChanged) delete editedVideos[vid];
 
   const statusEl = row.querySelector(`.row-status[data-vid="${vid}"]`);
-  if (statusEl) statusEl.innerHTML = anyChanged ? '<span class="status-changed">Edited</span>' : '';
+  if (statusEl) statusEl.innerHTML = anyChanged ? `<span class="status-changed">${esc(STRINGS.statusEdited)}</span>` : '';
   updateVideoCount();
 }
 
 function updateCharCount(el, len, max) {
-  el.textContent = `${len} / ${max}`;
+  el.textContent = STRINGS.charCount(len, max);
   el.className   = 'char-count' + (len > max*0.9 ? (len >= max ? ' over' : ' warn') : '');
 }
 
@@ -827,7 +936,7 @@ async function saveRow(vid) {
   } catch (e) {
     findRow(vid)?.classList.add('error');
     setRowStatus(vid, 'status-error', STRINGS.statusError);
-    if (e.isAuthError) $('reconnectBanner').classList.remove('hidden');
+    if (e.isAuthError) showReconnectPrompt(true);
     else if (!isBulkSaving) showToast(STRINGS.saveFailed(e.message), 'error');
     throw e; // re-throw so Save All can count it
   } finally {
@@ -869,7 +978,7 @@ function revertRow(vid) {
 
 // ── Save all ──────────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-$('btnSaveAll').addEventListener('click', async () => {
+on('btnSaveAll', 'click', async () => {
   const ids = Object.keys(editedVideos);
   if (!ids.length) { showToast(STRINGS.saveAllNone, 'error'); return; }
   const bar = $('saveBar'), msg = $('saveBarMsg'), prog = $('saveProgress');
@@ -915,12 +1024,12 @@ $('btnSaveAll').addEventListener('click', async () => {
 
 // ── Toolbar events ────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-$('searchInput').addEventListener('input', e => { searchQuery = e.target.value; currentPage = 1; applyFiltersAndRender(); });
-$('sortSelect').addEventListener('change', e => { sortMode = e.target.value; currentPage = 1; applyFiltersAndRender(); });
-$('filterSelect').addEventListener('change', e => { filterMode = e.target.value; currentPage = 1; applyFiltersAndRender(); });
+on('searchInput', 'input', e => { searchQuery = e.target.value; currentPage = 1; applyFiltersAndRender(); });
+on('sortSelect', 'change', e => { sortMode = e.target.value; currentPage = 1; applyFiltersAndRender(); });
+on('filterSelect', 'change', e => { filterMode = e.target.value; currentPage = 1; applyFiltersAndRender(); });
 
 // Sync both per-page selects
-$('perPageSelect').addEventListener('change', e => {
+on('perPageSelect', 'change', e => {
   perPage = parseInt(e.target.value);
   if ($('perPageSelectTop')) $('perPageSelectTop').value = e.target.value;
   currentPage = 1;
@@ -936,8 +1045,8 @@ if (topPP) topPP.addEventListener('change', e => {
 
 // ── Refresh ───────────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-$('btnRefresh').addEventListener('click', async () => {
-  if (!accessToken) { showToast('Not signed in', 'error'); return; }
+on('btnRefresh', 'click', async () => {
+  if (!accessToken) { showToast(STRINGS.notSignedIn, 'error'); return; }
   if (!confirmDiscard(STRINGS.discardRefresh)) return;
   // Edits are cleared by loadVideos once fresh data arrives, so a failed refresh keeps them
   // Reset filter to All so table doesn't appear blank after refresh
@@ -945,15 +1054,13 @@ $('btnRefresh').addEventListener('click', async () => {
   const filterSel = $('filterSelect');
   if (filterSel) filterSel.value = 'all';
   currentPage = 1;
-  setLoading('Refreshing...');
+  setLoading(STRINGS.refreshing);
   try {
     const data     = await ytFetch('/channels?part=snippet,contentDetails&mine=true&maxResults=50');
     const channels = data.items || [];
-    if (channels.length) {
-      // Stay on the currently selected channel rather than always defaulting to the first
-      const current = channels.find(c => c.id === currentChannelId) || channels[0];
-      await loadVideos(current);
-    }
+    if (!channels.length) throw new Error(STRINGS.noChannels); // back to the editor, not stuck loading
+    // Stay on the currently selected channel rather than always defaulting to the first
+    await loadVideos(channels.find(c => c.id === currentChannelId) || channels[0]);
   } catch (e) {
     if (e.message === 'Unauthorised') return; // ytFetch already sends the user to sign in
     applyFiltersAndRender();
@@ -1020,14 +1127,14 @@ function downloadCSV(csv, filename) {
 }
 
 // Export All: always downloads complete channel backup
-$('btnDownload').addEventListener('click', () => {
+on('btnDownload', 'click', () => {
   if (!allVideos.length) return;
   downloadCSV(buildCSV(allVideos), `youtube-videos-${new Date().toISOString().split('T')[0]}.csv`);
-  showToast(`CSV downloaded (${allVideos.length} videos)`, 'success');
+  showToast(STRINGS.exportAllDone(allVideos.length), 'success');
 });
 
 // Dropdown toggle
-$('btnExportDropdown').addEventListener('click', e => {
+on('btnExportDropdown', 'click', e => {
   e.stopPropagation();
   $('exportDropdownMenu').classList.toggle('hidden');
 });
@@ -1039,14 +1146,14 @@ document.addEventListener('click', () => {
 });
 
 // Export Visible: downloads only the currently filtered/searched rows
-$('btnExportVisible').addEventListener('click', () => {
+on('btnExportVisible', 'click', () => {
   $('exportDropdownMenu').classList.add('hidden');
-  if (!filteredVids.length) { showToast('No videos visible to export', 'error'); return; }
+  if (!filteredVids.length) { showToast(STRINGS.exportNone, 'error'); return; }
   const isFiltered = filteredVids.length < allVideos.length;
   const suffix     = isFiltered ? '-filtered' : '';
   downloadCSV(buildCSV(filteredVids), `youtube-videos${suffix}-${new Date().toISOString().split('T')[0]}.csv`);
-  const label = isFiltered ? `${filteredVids.length} visible videos` : `${filteredVids.length} videos`;
-  showToast(`CSV downloaded (${label})`, 'success');
+  const message = isFiltered ? STRINGS.exportVisibleDone : STRINGS.exportAllDone;
+  showToast(message(filteredVids.length), 'success');
 });
 
 // ── Import CSV ────────────────────────────────────────────────
@@ -1055,13 +1162,13 @@ $('btnExportVisible').addEventListener('click', () => {
 // Parses the file, matches video IDs against currently loaded videos,
 // shows a preview modal, then loads changes into the editor on confirm.
 
-$('btnImport').addEventListener('click', () => {
-  if (!allVideos.length) { showToast('No videos loaded yet', 'error'); return; }
+on('btnImport', 'click', () => {
+  if (!allVideos.length) { showToast(STRINGS.importNoVideos, 'error'); return; }
   $('csvFileInput').value = '';
   $('csvFileInput').click();
 });
 
-$('csvFileInput').addEventListener('change', e => {
+on('csvFileInput', 'change', e => {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
@@ -1069,10 +1176,10 @@ $('csvFileInput').addEventListener('change', e => {
     try {
       parseAndPreviewCSV(ev.target.result);
     } catch (err) {
-      showToast('Failed to read CSV: ' + err.message, 'error');
+      showToast(STRINGS.importFailed(err.message), 'error');
     }
   };
-  reader.onerror = () => showToast('Could not read the file. Please try again.', 'error');
+  reader.onerror = () => showToast(STRINGS.importUnreadable, 'error');
   reader.readAsText(file, 'UTF-8');
 });
 
@@ -1106,7 +1213,7 @@ function parseAndPreviewCSV(raw) {
   }
 
   const allRows = parseCSV(text);
-  if (allRows.length < 2) { showToast('CSV appears empty', 'error'); return; }
+  if (allRows.length < 2) { showToast(STRINGS.importEmpty, 'error'); return; }
 
   // Strip any surrounding quotes from headers (Excel sometimes adds them) and normalise
   const headers = allRows[0].map(h => h.trim().replace(/^["']|["']$/g, '').toLowerCase());
@@ -1116,7 +1223,7 @@ function parseAndPreviewCSV(raw) {
   const tagsCol  = headers.indexOf('tags');
 
   if (idCol === -1) {
-    showToast('CSV missing "Video ID" column. Make sure the header row has a "Video ID" column.', 'error');
+    showToast(STRINGS.importNoIdColumn, 'error');
     return;
   }
 
@@ -1142,7 +1249,7 @@ function parseAndPreviewCSV(raw) {
 
     if (!existing) {
       countErr++;
-      tableRows.push({ vid, status: 'err', title: csvTitle || vid, changes: 'Not in loaded channel' });
+      tableRows.push({ vid, status: 'err', title: csvTitle || vid, changes: STRINGS.importRowMissing });
       continue;
     }
 
@@ -1153,59 +1260,57 @@ function parseAndPreviewCSV(raw) {
     const memTitle = (sn.title       || '').trim();
     const memDesc  = (sn.description || '').trim();
     const memTags  = (sn.tags        || []).join(', ').trim();
-    if (csvTitle !== null && csvTitle !== memTitle)   changes.push('Title');
-    if (csvDesc  !== null && csvDesc  !== memDesc)    changes.push('Description');
-    if (csvTags  !== null && csvTags  !== memTags)    changes.push('Tags');
+    if (csvTitle !== null && csvTitle !== memTitle)   changes.push('title');
+    if (csvDesc  !== null && csvDesc  !== memDesc)    changes.push('description');
+    if (csvTags  !== null && csvTags  !== memTags)    changes.push('tags');
 
     if (!changes.length) {
       countSkip++;
-      tableRows.push({ vid, status: 'skip', title: sn.title || vid, changes: 'No changes' });
+      tableRows.push({ vid, status: 'skip', title: sn.title || vid, changes: STRINGS.importRowSame });
       continue;
     }
 
     countOk++;
     importParsed.push({ vid, csvTitle, csvDesc, csvTags, changes });
-    tableRows.push({ vid, status: 'ok', title: sn.title || vid, changes: changes.join(', ') });
+    tableRows.push({ vid, status: 'ok', title: sn.title || vid, changes: changes.map(field => STRINGS.importFields[field]).join(', ') });
   }
 
   // Render summary
   $('importSummary').innerHTML = `
-    <span><span class="ok">${countOk}</span> will update</span>
-    <span><span class="warn">${countSkip}</span> no changes</span>
-    <span><span class="err">${countErr}</span> not found in channel</span>
-    <span style="color:var(--text3)">${allRows.length - 1} rows in file</span>`;
+    <span><span class="ok">${countOk}</span> ${esc(STRINGS.importWillUpdate)}</span>
+    <span><span class="warn">${countSkip}</span> ${esc(STRINGS.importUnchanged)}</span>
+    <span><span class="err">${countErr}</span> ${esc(STRINGS.importNotFound)}</span>
+    <span style="color:var(--text3)">${esc(STRINGS.importRows(allRows.length - 1))}</span>`;
 
   // Render table
   const tbody = $('importTableBody');
   tbody.innerHTML = tableRows.map(r => `
     <tr class="row-${r.status}">
-      <td><span class="import-badge ${r.status}">${
-        r.status === 'ok' ? 'Will Update' : r.status === 'skip' ? 'No Change' : 'Not Found'
-      }</span></td>
+      <td><span class="import-badge ${r.status}">${esc(STRINGS.importBadges[r.status])}</span></td>
       <td style="font-family:monospace;font-size:11px">${esc(r.vid)}</td>
       <td style="font-size:12px">${esc(r.title.substring(0, 55))}${r.title.length > 55 ? '...' : ''}</td>
-      <td style="font-size:12px;color:var(--text2)">${r.changes}</td>
+      <td style="font-size:12px;color:var(--text2)">${esc(r.changes)}</td>
     </tr>`).join('');
 
   $('importFooterNote').textContent = countOk
-    ? `${countOk} video${countOk > 1 ? 's' : ''} will be marked as edited. Review each row before saving.`
-    : 'Nothing to import.';
+    ? STRINGS.importNote(countOk)
+    : STRINGS.importNothing;
 
   $('btnConfirmImport').disabled = countOk === 0;
 
   if (countOk === 0 && countErr === 0) {
     // All rows matched exactly - no edits detected
-    showToast(`No changes found in ${allRows.length - 1} row${allRows.length > 2 ? 's' : ''}. The imported file matches your current data.`, 'warning');
+    showToast(STRINGS.importNoChanges(allRows.length - 1), 'warning');
     return;
   }
 
   $('importModal').classList.remove('hidden');
 }
 
-$('btnCloseImport').addEventListener('click',  () => $('importModal').classList.add('hidden'));
-$('btnCancelImport').addEventListener('click', () => $('importModal').classList.add('hidden'));
+on('btnCloseImport', 'click',  () => $('importModal').classList.add('hidden'));
+on('btnCancelImport', 'click', () => $('importModal').classList.add('hidden'));
 
-$('btnConfirmImport').addEventListener('click', () => {
+on('btnConfirmImport', 'click', () => {
   if (!importParsed.length) return;
 
   const applyTitle = $('importApplyTitle')?.checked !== false;
@@ -1219,9 +1324,9 @@ $('btnConfirmImport').addEventListener('click', () => {
     if (!existing) return;
 
     if (!editedVideos[vid]) editedVideos[vid] = {};
-    if (applyTitle && csvTitle !== null && changes.includes('Title'))       editedVideos[vid].title       = csvTitle;
-    if (applyDesc  && csvDesc  !== null && changes.includes('Description')) editedVideos[vid].description = csvDesc;
-    if (applyTags  && csvTags  !== null && changes.includes('Tags'))        editedVideos[vid].tags        = csvTags;
+    if (applyTitle && csvTitle !== null && changes.includes('title'))       editedVideos[vid].title       = csvTitle;
+    if (applyDesc  && csvDesc  !== null && changes.includes('description')) editedVideos[vid].description = csvDesc;
+    if (applyTags  && csvTags  !== null && changes.includes('tags'))        editedVideos[vid].tags        = csvTags;
 
     // Check if anything was actually applied
     if (Object.keys(editedVideos[vid]).length === 0) {
@@ -1235,9 +1340,9 @@ $('btnConfirmImport').addEventListener('click', () => {
       const tf  = row.querySelector(`textarea[data-field="title"]`);
       const df  = row.querySelector(`textarea[data-field="description"]`);
       const tgf = row.querySelector(`textarea[data-field="tags"]`);
-      if (tf  && applyTitle && changes.includes('Title'))       { tf.value  = csvTitle; tf.dispatchEvent(new Event('input')); }
-      if (df  && applyDesc  && changes.includes('Description')) { df.value  = csvDesc;  df.dispatchEvent(new Event('input')); }
-      if (tgf && applyTags  && changes.includes('Tags'))        { tgf.value = csvTags;  tgf.dispatchEvent(new Event('input')); }
+      if (tf  && applyTitle && changes.includes('title'))       { tf.value  = csvTitle; tf.dispatchEvent(new Event('input')); }
+      if (df  && applyDesc  && changes.includes('description')) { df.value  = csvDesc;  df.dispatchEvent(new Event('input')); }
+      if (tgf && applyTags  && changes.includes('tags'))        { tgf.value = csvTags;  tgf.dispatchEvent(new Event('input')); }
     }
     applied++;
   });
@@ -1251,38 +1356,37 @@ $('btnConfirmImport').addEventListener('click', () => {
   currentPage = 1;
 
   applyFiltersAndRender();
-  showToast(`${applied} video${applied > 1 ? 's' : ''} loaded  -  review edits and save`, 'success');
+  showToast(STRINGS.importApplied(applied), 'success');
   importParsed = [];
 });
 
 // ── Feedback form ─────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-$('btnSendFeedback').addEventListener('click', () => {
+on('btnSendFeedback', 'click', () => {
   const name    = $('fbName')?.value.trim()    || 'Anonymous';
   const channel = $('fbChannel')?.value.trim() || '';
   const type    = $('fbType')?.value           || 'General Feedback';
   const rating  = $('fbRating')?.value         || '';
   const message = $('fbMessage')?.value.trim() || '';
-  if (!message) { showToast('Please write your feedback before sending.', 'error'); return; }
+  if (!message) { showToast(STRINGS.feedbackEmpty, 'error'); return; }
   const subject = encodeURIComponent(`[YouTube Bulk Editor] ${type} from ${name}`);
   const body    = encodeURIComponent(
     `Name: ${name}\nChannel: ${channel||'N/A'}\nType: ${type}\nRating: ${rating}\n\nFeedback:\n${message}`
   );
   window.open(`mailto:jain.chirag+youtubebulkeditor@gmail.com?subject=${subject}&body=${body}`);
-  showToast('Opening your email client...', 'success');
+  showToast(STRINGS.feedbackOpening, 'success');
 });
 
 // ── Toast ─────────────────────────────────────────────────────
 // Copyright (c) 2026 Chirag Mehta  -  github.com/imchikachirag/youtube-bulk-editor
-let _tt;
 function showToast(msg, type = '') {
   const t = $('toast');
   t.textContent = msg;
   t.className   = 'toast' + (type ? ` ${type}` : '');
   t.classList.remove('hidden');
-  clearTimeout(_tt);
+  clearTimeout(toastTimer);
   // Quota/warning messages stay longer so user can read them
   // Error messages also stay longer (5s) so they are not missed
   const duration = (type === 'warning') ? 8000 : (type === 'error') ? 5000 : 3500;
-  _tt = setTimeout(() => t.classList.add('hidden'), duration);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), duration);
 }

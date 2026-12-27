@@ -98,8 +98,9 @@ If this tool saved you time, please donate to any NGO of your choice. That is al
 
 ## Tests
 
-No dependencies needed. All three must pass before a release:
+No packages needed, only Node and Chrome. All four must pass before a release:
 
 - `node tests/test.js` checks structure, versions and past fixes
 - `node tests/security.js` checks security rules
 - `node tests/behaviour.js` runs the real editor code against a fake page and a fake YouTube
+- `node tests/page.js` opens the real page in headless Chrome with a fake YouTube, including older cached pages

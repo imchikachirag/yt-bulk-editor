@@ -37,7 +37,7 @@ const VIDEOS = { A1: 'Alpha', B2: 'Beta', C3: 'Gamma' };
 // Starts a fresh copy of the app. storage survives between copies like a real tab.
 async function startApp({ storage = new Map([['yt_editor_token', 't']]), search = '' } = {}) {
   const els = {}, windowHandlers = {};
-  const net = { mode: 'ok', puts: [], readsFail: false };
+  const net = { mode: 'ok', puts: [], readsFail: false, channels: ['ch1', 'ch2'] };
   const app = { net, storage, confirms: [], answer: true };
   const store = m => ({ getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) });
   const context = {
@@ -61,7 +61,7 @@ async function startApp({ storage = new Map([['yt_editor_token', 't']]), search 
         return json(200, {});
       }
       if (net.readsFail) throw new TypeError('Failed to fetch');
-      if (url.includes('/channels')) return json(200, { items: ['ch1', 'ch2'].map(id => ({ id, contentDetails: { relatedPlaylists: { uploads: id } } })) });
+      if (url.includes('/channels')) return json(200, { items: net.channels.map(id => ({ id, contentDetails: { relatedPlaylists: { uploads: id } } })) });
       if (url.includes('/playlistItems')) return json(200, { items: Object.keys(VIDEOS).map(videoId => ({ contentDetails: { videoId } })) });
       if (url.includes('/videos')) return json(200, { items: Object.entries(VIDEOS).map(([id, title]) => ({ id, snippet: { title, description: '', tags: [] } })) });
       return json(200, {});
@@ -128,6 +128,32 @@ const tests = {
     app.net.readsFail = true;
     await app.click('btnRefresh');
     return app.shown('screenEditor') && !app.shown('screenLoading') && app.edits().A1.title === 'x';
+  },
+  'A refresh that finds no channels returns to the editor': async () => {
+    const app = await openChannel();
+    app.net.channels = [];
+    await app.click('btnRefresh');
+    return app.shown('screenEditor') && !app.shown('screenLoading') && app.el('toast').textContent.startsWith('No YouTube channels');
+  },
+  'An outdated page reloads once, a current page never does': async () => {
+    const app = await startApp();
+    const version = app.run('APP_VERSION'), old = 'https://x.test/editor.js';
+    app.run('var reloads = 0; window.location.reload = () => { reloads++; }');
+    const current = app.run(`reloadIfOutdated('${old}?v=${version}')`);
+    const first   = app.run(`reloadIfOutdated('${old}')`);
+    const second  = app.run(`reloadIfOutdated('${old}?v=2.3.5')`);
+    const once    = app.run('reloads') === 1;
+    app.run(`reloadIfOutdated('${old}?v=${version}')`); // the reload worked, so a later old page may reload again
+    return !current && first && !second && once && app.run(`reloadIfOutdated('${old}')`);
+  },
+  'CSV import applies only the ticked fields that changed': async () => {
+    const app = await openChannel();
+    app.run("parseAndPreviewCSV('Video ID,Title,Description,Tags\\nA1,New,Text,\"x, y\"\\nB2,Beta,,\\nZ9,Zed,,\\n')");
+    const html = app.el('importTableBody').innerHTML, summary = app.el('importSummary').innerHTML;
+    app.el('importApplyDesc').checked = false;
+    app.click('btnConfirmImport');
+    return html.includes('Title, Description, Tags') && html.includes('No Change') && html.includes('Not Found') && summary.includes('3 rows in file') &&
+      JSON.stringify(app.edits()) === '{"A1":{"title":"New","tags":"x, y"}}';
   },
   'Invalid titles, descriptions and tags are never sent': async () => {
     const app = await openChannel();
